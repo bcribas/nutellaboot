@@ -24,6 +24,7 @@ Por isso este arquivo faz o caminho todo: renderiza o stuff de verdade, dá
 e olha o que ficou no disco.
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -796,3 +797,49 @@ def test_o_limite_de_monitores_chega_ao_agente(imagem, raiz):
     config.write_values(imagem, {"MAXMONITORS": "2"}, is_admin=True)
     assert roda_consumidor(imagem, "nb3_post_secrets", raiz).returncode == 0
     assert _nb3_le(raiz, "NB_MAX_MONITORS") == "2"
+
+
+# --- console de texto, teclas de energia e raiz em RAM (final de 07/11/2026)
+
+
+def test_icpc_nao_entra_pelo_console_e_root_entra(imagem, raiz):
+    """O icpc logou em tty3/tty4 e contornou a tela de bloqueio. A regra vale
+    só para o serviço `login`: o gdm tem os próprios arquivos de PAM."""
+    pam = raiz / "etc/pam.d/login"
+    pam.parent.mkdir(parents=True)
+    pam.write_text("@include common-account\n")
+    for _ in range(2):  # o boot pode rodar de novo sobre a mesma raiz
+        r = roda_consumidor(imagem, "nb3_post_console", raiz)
+        assert r.returncode == 0, r.stderr
+    linhas = pam.read_text().splitlines()
+    assert linhas.count("account required pam_access.so accessfile=/etc/security/nb3-login.conf") == 1
+    regra = (raiz / "etc/security/nb3-login.conf").read_text().splitlines()
+    assert [x for x in regra if not x.startswith("#")] == ["-:icpc:ALL"]
+    assert not (raiz / "etc/pam.d/gdm-autologin").exists()
+
+
+def test_botao_de_desligar_nao_faz_nada(imagem, raiz):
+    r = roda_consumidor(imagem, "nb3_post_console", raiz)
+    assert r.returncode == 0, r.stderr
+    logind = (raiz / "etc/systemd/logind.conf.d/nb3-teclas.conf").read_text()
+    assert "HandlePowerKey=ignore" in logind and "HandleLidSwitch=ignore" in logind
+    dconf = (raiz / "etc/dconf/db/local.d/92-botao-energia").read_text()
+    assert "power-button-action='nothing'" in dconf
+    assert (raiz / "etc/dconf/db/local.d/locks/92-botao-energia").read_text().strip() == (
+        "/org/gnome/settings-daemon/plugins/power/power-button-action"
+    )
+
+
+def test_raiz_em_ram_sem_rsyslog_nem_apport(imagem, raiz):
+    """Na 26cbdodr a raiz em RAM chegou a 0 livre (syslog e crash do apport) e
+    a telemetria parou no meio da prova."""
+    wants = raiz / "etc/systemd/system/multi-user.target.wants"
+    wants.mkdir(parents=True)
+    (wants / "apport.service").symlink_to("/usr/lib/systemd/system/apport.service")
+    r = roda_consumidor(imagem, "nb3_post_raiz", raiz)
+    assert r.returncode == 0, r.stderr
+    sd = raiz / "etc/systemd/system"
+    for unidade in ("rsyslog.service", "apport.service", "whoopsie.service", "secureboot-db.service"):
+        assert os.readlink(sd / unidade) == "/dev/null", unidade
+    assert not (wants / "apport.service").exists()
+    assert "core  0" in (raiz / "etc/security/limits.d/nb3-core.conf").read_text()

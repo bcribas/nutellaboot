@@ -23,6 +23,8 @@ runpostmountconfigs() {
     nb3_post_wallpaper
     nb3_post_clionkey
     nb3_post_nm_wifi
+    nb3_post_console
+    nb3_post_raiz
     createzramswap
 }
 
@@ -47,10 +49,12 @@ nb3_mountroot() {
 
     nb_phase "SYSTEM - downloading and mounting the system layers"
     mount_layers
+    nb_prune_storage
 
     [ "$SEEDIMAGE" = t ] && seedimage
     [ -z "$noswap" ] && createandactivateswap
     [ "$persistenthome" = y ] && mount_persistenthome
+    nb_home_check
 
     nb_phase "SETUP - applying this site's configuration"
     runpostmountconfigs

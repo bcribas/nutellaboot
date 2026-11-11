@@ -102,10 +102,13 @@ nb_kernel_modules_check() {
 
 mount_persistenthome() {
     _home=$STORAGEDIR/home-$IMAGEROOT.ext4
+    # o tipo vai para a tela de pouco disco e para a telemetria
+    NB_HOME_KIND=ram
     [ "$cleanhome" = y ] && rm -rf "$STORAGEDIR"/home-"$IMAGEROOT"*
 
     if [ -e "$_home" ] && mount "$_home" "${rootmnt?}/home/"; then
         nb_log "persistent home mounted"
+        NB_HOME_KIND=ext4
         return 0
     fi
     [ -e "$_home" ] && mv "$_home" "$_home.old"
@@ -113,8 +116,11 @@ mount_persistenthome() {
     if [ "$FSTYPE" = ntfs ]; then
         # NTFS não suporta o arquivo de imagem com segurança: usa diretório.
         mkdir -p "$STORAGEDIR/home-$IMAGEROOT.insecure"
-        mount --bind "$STORAGEDIR/home-$IMAGEROOT.insecure" "${rootmnt?}/home" &&
-            nb_log "home stored as a directory (NTFS)" && return 0
+        if mount --bind "$STORAGEDIR/home-$IMAGEROOT.insecure" "${rootmnt?}/home"; then
+            nb_log "home stored as a directory (NTFS)"
+            NB_HOME_KIND=ntfs
+            return 0
+        fi
     fi
 
     log_begin_msg "Creating persistent home (20G)"
@@ -123,10 +129,84 @@ mount_persistenthome() {
         mount "$_home" "${rootmnt?}/home/"; then
         chmod 600 "$_home"
         log_end_msg
+        NB_HOME_KIND=ext4
         return 0
     fi
+    # o fallocate falha quando a partição não tem os 20G: antes a máquina
+    # seguia com a home na RAM sem ninguém saber (nb_home_check avisa)
+    rm -f "$_home"
     nb_warn "continuing WITHOUT a persistent home - files will be lost on reboot"
     return 1
+}
+
+# Camadas de outras datas e homes quebradas (`.old`) ficavam no disco para
+# sempre: cada base tem ~6 GB, e o espaço que sobra para criar a home de 20G
+# (ou, em NTFS, a própria home) é o que ficou livre na partição. Apaga só
+# squashfs fora do manifest desta imagem e os `.old`; a home de OUTRA imagem
+# (a da regional, por exemplo) fica.
+nb_prune_storage() {
+    _nps_d=${STORAGEDIR?}
+    [ -s "$_nps_d/fstab.nutella" ] || return 0
+    _nps_antes=$(nb_free_mb "$_nps_d")
+    for _nps_f in "$_nps_d"/*; do
+        [ -f "$_nps_f" ] || continue
+        _nps_n=${_nps_f##*/}
+        case "$_nps_n" in
+        home-*.old)
+            rm -f "$_nps_f"
+            continue
+            ;;
+        home-* | swapfile | fstab.nutella | .* | *.part | *.aria2) continue ;;
+        esac
+        # só o que é squashfs (assinatura `hsqs`): o resto não é camada
+        [ "$(dd if="$_nps_f" bs=4 count=1 2> /dev/null)" = hsqs ] || continue
+        awk -v n="$_nps_n" '$2 == n { achou = 1 } END { exit !achou }' "$_nps_d/fstab.nutella" && continue
+        rm -f "$_nps_f"
+        nb_log "old layer removed: $_nps_n"
+    done
+    _nps_depois=$(nb_free_mb "$_nps_d")
+    [ "$_nps_depois" -gt "$_nps_antes" ] 2> /dev/null &&
+        nb_log "storage: $((_nps_depois - _nps_antes)) MB freed, $_nps_depois MB free"
+    return 0
+}
+
+# Espaço livre, em MB, do sistema de arquivos de um caminho (df do busybox).
+nb_free_mb() {
+    df -Pk "$1" 2> /dev/null | awk 'NR == 2 { printf "%.0f", $4 / 1024 }'
+}
+
+# Times que começam a prova com poucos GB na home ficam sem disco no meio
+# dela (relato das sedes na final de 07/11/2026; os times usaram até ~3 GB em
+# 5 h). Aviso, não parada: a limpeza do precontest pode resolver, e o
+# servidor ainda segura o destrave da sala (services/disco.py).
+nb_home_check() {
+    _nhc_kind=${NB_HOME_KIND:-ram}
+    [ "$persistenthome" = y ] || _nhc_kind=ram
+    _nhc_free=$(nb_free_mb "${rootmnt?}/home")
+    _nhc_min=$(( ${MIN_HOME_FREE_GB:-10} * 1024 ))
+    mkdir -p "${rootmnt?}/etc"
+    printf 'kind=%s\nfree_mb=%s\n' "$_nhc_kind" "$_nhc_free" > "${rootmnt?}/etc/nb3-home"
+    nb_log "home: $_nhc_kind, ${_nhc_free:-?} MB free (minimum $_nhc_min MB)"
+    _nhc_baixo=0
+    [ "$_nhc_kind" = ram ] && _nhc_baixo=1
+    [ "$_nhc_min" -gt 0 ] && [ "${_nhc_free:-0}" -lt "$_nhc_min" ] && _nhc_baixo=1
+    [ "$_nhc_baixo" = 1 ] || return 0
+    case $_nhc_kind in
+    ram) _nhc_porque="The home is in MEMORY: the disk had no room for it." ;;
+    ntfs) _nhc_porque="The home is a folder on the Windows (NTFS) partition." ;;
+    *) _nhc_porque="The home is a 20 GB file on the local disk." ;;
+    esac
+    nb_screen "LOW DISK" \
+        "!The home has too little free space for the contest." \
+        "" \
+        "Free:     ${_nhc_free:-?} MB      Minimum: $_nhc_min MB" \
+        "$_nhc_porque" \
+        "" \
+        "!What to do:" \
+        "  -> free space on the disk (Windows partition) or use another" \
+        "     machine; the room unlock will keep this one locked"
+    sleep "${NB_LOWDISK_WAIT:-30}"
+    return 0
 }
 
 createandactivateswap() {
