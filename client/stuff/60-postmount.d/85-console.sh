@@ -15,8 +15,17 @@ nb3_post_console() {
     _nbc_pam=${rootmnt?}/etc/pam.d/login
     mkdir -p "${_nbc_acc%/*}"
     printf '%s\n' "# NutellaBoot: o time não entra pelo console de texto" "-:icpc:ALL" > "$_nbc_acc"
+    # ANTES do `@include common-account`: o da base termina em
+    # `account sufficient pam_localuser.so`, que encerra a pilha com sucesso
+    # para todo usuário local. Acrescentada no fim, a regra nunca era lida, e o
+    # icpc entrou no tty3 da VM com ela instalada.
     if [ -f "$_nbc_pam" ] && ! grep -q "nb3-login.conf" "$_nbc_pam"; then
-        printf '%s\n' "account required pam_access.so accessfile=/etc/security/nb3-login.conf" >> "$_nbc_pam"
+        awk -v regra="account required pam_access.so accessfile=/etc/security/nb3-login.conf" '
+            !feito && ($1 == "account" || $0 ~ /^@include[ \t]+common-account/) { print regra; feito = 1 }
+            { print }
+            END { if (!feito) print regra }' "$_nbc_pam" > "$_nbc_pam.nb3" &&
+            cat "$_nbc_pam.nb3" > "$_nbc_pam"
+        rm -f "$_nbc_pam.nb3"
     fi
 
     mkdir -p "${rootmnt?}/etc/systemd/logind.conf.d"

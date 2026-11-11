@@ -807,12 +807,18 @@ def test_icpc_nao_entra_pelo_console_e_root_entra(imagem, raiz):
     só para o serviço `login`: o gdm tem os próprios arquivos de PAM."""
     pam = raiz / "etc/pam.d/login"
     pam.parent.mkdir(parents=True)
-    pam.write_text("@include common-account\n")
+    # o fim do login da base (24.04): o common-account dela termina em
+    # `account sufficient pam_localuser.so`, que encerra a pilha com sucesso
+    pam.write_text("auth optional pam_group.so\n@include common-account\n@include common-session\n")
     for _ in range(2):  # o boot pode rodar de novo sobre a mesma raiz
         r = roda_consumidor(imagem, "nb3_post_console", raiz)
         assert r.returncode == 0, r.stderr
     linhas = pam.read_text().splitlines()
-    assert linhas.count("account required pam_access.so accessfile=/etc/security/nb3-login.conf") == 1
+    regra = "account required pam_access.so accessfile=/etc/security/nb3-login.conf"
+    assert linhas.count(regra) == 1
+    # na primeira versão a regra ia no fim e o icpc entrou no tty3 da VM
+    assert linhas.index(regra) < linhas.index("@include common-account")
+    assert linhas[0] == "auth optional pam_group.so"
     regra = (raiz / "etc/security/nb3-login.conf").read_text().splitlines()
     assert [x for x in regra if not x.startswith("#")] == ["-:icpc:ALL"]
     assert not (raiz / "etc/pam.d/gdm-autologin").exists()
