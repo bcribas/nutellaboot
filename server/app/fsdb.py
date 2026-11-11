@@ -58,6 +58,10 @@ def write_text(path: Path | str, text: str, mode: int = 0o644) -> None:
     _atomic_write(Path(path), text.encode(), mode)
 
 
+def write_bytes(path: Path | str, data: bytes, mode: int = 0o644) -> None:
+    _atomic_write(Path(path), data, mode)
+
+
 @contextmanager
 def locked(dirpath: Path | str) -> Iterator[None]:
     """flock exclusivo em <dir>/.lock — serializa mutações do diretório."""

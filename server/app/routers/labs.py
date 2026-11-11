@@ -16,9 +16,9 @@ from fastapi.responses import FileResponse, PlainTextResponse
 
 from .. import auth
 from ..errors import erro
-from ..services import fleet_report, fleet_views, labs, labs_series, ownership, store
+from ..services import disco, fleet_report, fleet_views, labs, labs_series, ownership, store
 from ..services import machines as m
-from .machines import comandos_bloqueados, publicar_evento
+from .machines import TRAVA_DO_COMANDO, comandos_bloqueados, publicar_evento
 
 router = APIRouter(prefix="/api/v1")
 
@@ -147,21 +147,32 @@ async def comandar_frota(body: dict, p=Depends(auth.require_console)) -> dict:
             resultados[image] = {"error": "nenhuma máquina alvo", "status": 400}
             continue
 
+        extra = {}
+        if command == "cantouch" and quais == "all":
+            # a mesma regra da rota por sede: a sala destrava sem quem está sem
+            # disco para a prova
+            macs, pulados, duvida = disco.separa(image, macs)
+            extra = {"skipped": pulados, "unverified": duvida}
+            if not macs:
+                resultados[image] = {"command_id": None, "machines": 0, **extra}
+                continue
+
         cid = m.enqueue(
             image, macs, command, str(body.get("args", "")), int(body.get("delay", 0)), by=p.name or p.kind
         )
-        # a mesma regra da rota por sede: a trava do precontest só dura se o
-        # servidor gravar o estado — o agente obedece o lockstate do long-poll
-        if command == "precontest":
+        # a mesma regra da rota por sede: a trava dos comandos de tela só dura
+        # se o servidor gravar o estado — o agente obedece o lockstate do long-poll
+        trava = TRAVA_DO_COMANDO.get(command)
+        if trava is not None:
             for mac in macs:
-                m.set_lock(image, mac, True, p.name)
-            publicar_evento(image, "machine.locked", {"machines": macs})
+                m.set_lock(image, mac, trava, p.name)
+            publicar_evento(image, "machine.locked" if trava else "machine.unlocked", {"machines": macs})
         for mac in macs:
             from ..services.notify import notify
 
             notify.wake_machine(image, mac)
         publicar_evento(image, "command.sent", {"id": cid, "command": command, "machines": len(macs)})
-        resultados[image] = {"command_id": cid, "machines": len(macs)}
+        resultados[image] = {"command_id": cid, "machines": len(macs), **extra}
 
     return {
         "results": resultados,

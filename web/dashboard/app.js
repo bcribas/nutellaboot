@@ -122,6 +122,8 @@ const KIND_LABEL = {
   "usb.other": "usb_other",
   "media.cd": "media_cd",
   "display.multiple": "display_multiple",
+  "disk.home_low": "disk_home_low",
+  "disk.root_low": "disk_root_low",
 };
 
 function hora(ts) {

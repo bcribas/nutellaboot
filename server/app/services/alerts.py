@@ -40,6 +40,10 @@ TIPOS = (
     # o servidor mesmo: duas máquinas da sede reportaram o mesmo machine-id
     # (home clonada, imagem de disco) — confunde tudo que usa o id como chave
     "identity.duplicate",
+    # o servidor mesmo, pelo `sysdisk` da telemetria (services/disco.py): home
+    # abaixo de MIN_HOME_FREE_GB, e a raiz em RAM abaixo de 1 GB
+    "disk.home_low",
+    "disk.root_low",
 )
 IDENTIDADE = "identity.duplicate"
 

@@ -169,7 +169,8 @@ O cliente lê com `while read MD5 ARQUIVO URLS` e passa `$URLS` inteiro ao
     "name": "Universidade de Brasília",
     "logo_url": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0i..."
   },
-  "country": "BR"
+  "country": "BR",
+  "warning": ""
 }
 ```
 
@@ -177,8 +178,15 @@ O `logo_url` vem embutido (`data:`): o tema da tela abre de `file://`, onde
 um caminho `/boot/v3/...` vira arquivo local, e a rota do logotipo pede a
 chave de boot, que um `<img>` não manda. O logotipo vem dentro de um cartão
 SVG branco de 480×320 (`roster.CARTAO`), para que os logos escuros apareçam no
-fundo escuro da tela e todos fiquem do mesmo tamanho. Logotipo acima de 512 KB
-volta como caminho (e não aparece na tela).
+fundo escuro da tela e todos fiquem do mesmo tamanho. O logo vai **reduzido**:
+cada arquivo vira, uma vez, um PNG de no máximo 408×256 (alguns KB; SVG é
+desenhado pelo servidor), guardado em `roster/logos-cartao/`. Cru, o lockinfo
+chegava a 2 MB, e na final de 07/11/2026 a sala inteira travando de uma vez não
+o recebeu em 8 s. Logo que não abre (arquivo corrompido) sai como `""`.
+
+`warning` é `"low_disk"` quando o último status da máquina diz home abaixo de
+`MIN_HOME_FREE_GB`; a tela de bloqueio avisa o time e o fiscal. Vazio nos
+outros casos.
 
 ### Exemplo: cabeçalho do `stuff`
 
@@ -529,6 +537,16 @@ Quando duas máquinas da
 sede reportam o mesmo `hwinfo.machine_id`, a segunda ganha um alerta
 `identity.duplicate` (com `other_mac`) — home clonada por imagem de disco.
 
+**Disco.** O servidor lê `sysdisk.home_free_mb` e `sysdisk.root_free_mb` de
+cada status e levanta `disk.home_low` quando a home fica abaixo do campo
+`MIN_HOME_FREE_GB` (padrão 10 GB, travado pela organização), e
+`disk.root_low` quando a raiz, que é overlay em RAM, fica abaixo de 1 GB. Os
+dois alertas trazem `free_mb` e `min_mb`. Eles são de mudança de estado: só
+voltam a subir depois que o espaço passou do limite com 1 GB de folga, então
+dispensar o alerta de uma máquina que continua cheia não o traz de volta. A
+lista `GET …/machines` traz `disk_low` por máquina e `min_home_free_mb` no
+corpo.
+
 O corpo do `status` é JSON livre de propósito: um coletor novo em
 `parts.d/` no cliente entra sem mudança no servidor. Livre não é infinito —
 acima de 256 kB a resposta é **413**.
@@ -600,9 +618,11 @@ eram gravadas e não podiam ser lidas por rota nenhuma.
 | GET | `/api/v1/site-images/{img}/machines/{mac}/alerts/history` | C, I, S`machines:read` | — | `{history:[…]}` datado |
 
 `kind` conhecido: `usb.storage` (pendrive, HD externo), `usb.phone` (MTP/PTP),
-`usb.network` (tethering), `usb.other` e `display.multiple` (mais monitores
+`usb.network` (tethering), `usb.other`, `display.multiple` (mais monitores
 acesos que o campo "Monitores permitidos", `MAXMONITORS`; o `detail` diz
-quantos e em quais saídas, como `2 monitores: DP-1, HDMI-A-1`). Um `kind` desconhecido **é aceito** —
+quantos e em quais saídas, como `2 monitores: DP-1, HDMI-A-1`),
+`identity.duplicate`, `disk.home_low` e `disk.root_low` (estes três o próprio
+servidor levanta). Um `kind` desconhecido **é aceito** —
 o cliente pode ganhar um detector novo sem esperar o servidor.
 
 **O alerta fica até alguém dispensar.** Não some quando o dispositivo é
@@ -755,9 +775,18 @@ token e a chave de máquina de cada sede. Nome fora da lista é `404`.
 | GET | `/api/v1/site-images/{img}/machines/{mac}/commands?wait=25` | M | — | `{commands:[…], lock}` (long-poll) |
 | POST | `/api/v1/site-images/{img}/machines/{mac}/commands/{cid}/ack` | M | `{status, output?}` | `{ok, found}` |
 | POST | `/api/v1/site-images/{img}/lock` | C, I, S`commands:write` | — | trava a TELA de todas as máquinas. Corpo com `target` (≠ `"all"`), `targets`, `macs`, `mac` ou `machines` dá **400 `no_target`**: para algumas máquinas, a rota por MAC |
-| POST | `/api/v1/site-images/{img}/unlock` | C, I, S`commands:write` | — | destrava a tela de todas (mesmo portão do `lock`) |
+| POST | `/api/v1/site-images/{img}/unlock` | C, I, S`commands:write` | — | destrava a tela de todas (mesmo portão do `lock`), **menos** as de home abaixo de `MIN_HOME_FREE_GB`: `{command_id, machines, locked, skipped:[{mac, home_free_mb}], unverified:[…]}` |
 | POST | `/api/v1/site-images/{img}/machines/{mac}/lock` | C, I, S`commands:write` | — | idem, para uma máquina |
-| POST | `/api/v1/site-images/{img}/machines/{mac}/unlock` | C, I, S`commands:write` | — | idem |
+| POST | `/api/v1/site-images/{img}/machines/{mac}/unlock` | C, I, S`commands:write` | — | idem; destrava mesmo com pouco disco (é o "forçar") |
+
+**Destrave da sala e disco.** O `unlock` da sede, o `cantouch` com `target:
+"all"` (por sede ou pela frota) pulam a máquina cujo último status diz home
+abaixo de `MIN_HOME_FREE_GB`: ela continua travada e volta em `skipped`. Quem
+já olhou destrava a máquina sozinha (rota por MAC, ou `cantouch` com a lista
+de MACs). Um status anterior à última limpeza confirmada da máquina
+(`precontest`/`cleanhomenow`, mais 2 min para a limpeza assentar) não barra: a
+máquina destrava e vem em `unverified`. Quando todas são puladas,
+`command_id` é `null` e `machines` é 0.
 
 > `…/unlock` destrava a **tela de bloqueio**, não o formulário. Campo travado
 > do formulário se destrava no modelo (`PATCH …/schema/fields/{chave}`) ou
@@ -795,6 +824,12 @@ enfileirar o comando, o servidor **grava o estado de trava** dessas máquinas �
 sem isso a trava que o agente aplica localmente cairia no ciclo seguinte do
 long-poll, que obedece o lockstate do servidor. Vale também pela rota da frota
 (`POST /api/v1/commands`). Destravar depois é o `unlock` de sempre.
+
+`donottouch` e `cantouch` também **gravam o estado de trava** (desde
+11/2026): antes iam só para o agente, que na mesma volta do long-poll aplicava
+o estado do servidor, e um `cantouch` depois do `precontest` destravava e
+retravava no mesmo segundo. Hoje os três comandos de tela fazem o mesmo que as
+rotas `lock`/`unlock`, inclusive o portão de disco da sala.
 
 **O cadeado do modelo vale aqui.** Um comando que contradiz um campo `locked`
 do formulário é recusado com **403**, dizendo qual campo — `disablefirewall`

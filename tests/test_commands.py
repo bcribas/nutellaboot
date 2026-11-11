@@ -290,6 +290,26 @@ def test_comando_comum_nao_mexe_na_trava(client, img, hm, hi):
     assert client.get(f"/boot/v3/testes3/machines/{MAC}/lockstate").text.strip() == "unlocked"
 
 
+def test_comandos_de_tela_gravam_a_trava(client, img, hm, hi):
+    """Em 05/11/2026 o MOJ mandou precontest e depois cantouch por /commands:
+    as telas destravavam e voltavam a travar no mesmo segundo, porque o
+    cantouch não limpava a trava que o precontest gravou no servidor, e o
+    agente aplica esse estado na mesma volta em que executa o comando."""
+    client.post(f"/api/v1/site-images/testes3/machines/{MAC}/status", json={}, headers=hm)
+
+    def manda(comando):
+        r = client.post("/api/v1/site-images/testes3/commands", json={"command": comando, "target": [MAC]}, headers=hi)
+        assert r.status_code == 200, r.text
+        return client.get(f"/boot/v3/testes3/machines/{MAC}/lockstate").text.strip()
+
+    assert manda("precontest") == "locked"
+    assert manda("cantouch") == "unlocked"
+    assert manda("donottouch") == "locked"
+    # e o long-poll leva o mesmo estado que o agente obedece
+    poll = client.get(f"/api/v1/site-images/testes3/machines/{MAC}/commands", headers=hm).json()
+    assert poll["lock"]["locked"] is True
+
+
 def test_acks_log_is_capped(data_root, img):
     from server.app.services.logcap import append_capped
 

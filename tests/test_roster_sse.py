@@ -93,26 +93,60 @@ def test_logo_path_traversal_blocked(client, img, hi):
             logo_response("testes3", maldoso)
 
 
-def _logo_do_cartao(logo_url: str) -> str:
-    """O logo que vai dentro do cartão: o `href` da única <image>."""
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="#123"/></svg>'
+
+
+def _png(largura: int, altura: int) -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGBA", (largura, altura), (0, 0, 0, 0))
+    ImageDraw.Draw(img).ellipse((0, 0, largura - 1, altura - 1), fill=(200, 30, 30, 255))
+    saida = io.BytesIO()
+    img.save(saida, "PNG")
+    return saida.getvalue()
+
+
+def _logo_do_cartao(logo_url: str):
+    """O logo que vai dentro do cartão, aberto como imagem: a única <image>."""
+    import io
+
+    from PIL import Image
+
     prefixo = "data:image/svg+xml;base64,"
     assert logo_url.startswith(prefixo), logo_url[:40]
     # o lock.js decodifica a query duas vezes: nada de % no que vai no src
     assert "%" not in logo_url
     cartao = base64.b64decode(logo_url[len(prefixo):]).decode()
     assert cartao.count("<image ") == 1 and 'fill="#fff"' in cartao
-    return cartao.split(' href="', 1)[1].split('"', 1)[0]
+    href = cartao.split(' href="', 1)[1].split('"', 1)[0]
+    assert href.startswith("data:image/png;base64,")
+    return Image.open(io.BytesIO(base64.b64decode(href.split(",", 1)[1])))
+
+
+def _sobe_logo(client, hi, org, nome, conteudo, tipo):
+    return client.put(
+        f"/api/v1/site-images/testes3/roster/logos/{org}",
+        files={"file": (nome, conteudo, tipo)},
+        headers=hi,
+    )
+
+
+def _vincula(client, hi, hm):
+    client.post(f"/api/v1/site-images/testes3/machines/{MAC}/status", json={}, headers=hm)
+    client.put("/api/v1/site-images/testes3/roster", json={"roster": ROSTER}, headers=hi)
+    client.put(
+        f"/api/v1/site-images/testes3/machines/{MAC}/binding",
+        json={"user_id": "team-001"},
+        headers=hi,
+    )
 
 
 def test_binding_and_lockinfo(client, img, hi, hm):
     client.post(f"/api/v1/site-images/testes3/machines/{MAC}/status", json={}, headers=hm)
     client.put("/api/v1/site-images/testes3/roster", json={"roster": ROSTER}, headers=hi)
-    svg = b"<svg/>"
-    client.put(
-        "/api/v1/site-images/testes3/roster/logos/unb",
-        files={"file": ("unb.svg", svg, "image/svg+xml")},
-        headers=hi,
-    )
+    _sobe_logo(client, hi, "unb", "unb.svg", SVG, "image/svg+xml")
 
     r = client.put(
         f"/api/v1/site-images/testes3/machines/{MAC}/binding",
@@ -125,10 +159,10 @@ def test_binding_and_lockinfo(client, img, hi, hm):
     info = client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()
     assert info["team"]["display_name"] == "UnB — Os Batatinhas"
     assert info["organization"]["name"] == "Universidade de Brasília"
-    # embutido: o tema é file://, um caminho relativo nunca chegaria ao servidor
-    assert _logo_do_cartao(info["organization"]["logo_url"]) == (
-        "data:image/svg+xml;base64," + base64.b64encode(svg).decode()
-    )
+    # embutido: o tema é file://, um caminho relativo nunca chegaria ao servidor;
+    # e o SVG vai desenhado, no tamanho da moldura
+    logo = _logo_do_cartao(info["organization"]["logo_url"])
+    assert logo.size[0] <= 408 and logo.size[1] <= 256
     assert info["country"] == "BRA"
     assert info["seat"] == "012"
 
@@ -138,26 +172,62 @@ def test_binding_and_lockinfo(client, img, hi, hm):
     assert client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()["team"]["name"] == ""
 
 
-def test_logo_acima_do_teto_nao_vai_embutido(client, img, hi, hm, monkeypatch):
-    """O lockinfo inteiro vai na query string do tema: logo acima do teto volta
-    como caminho (que a tela não mostra), e o lockinfo continua pequeno."""
-    from server.app.routers import roster
+def test_logo_grande_vai_reduzido(client, img, hi, hm):
+    """Na final de 07/11/2026 o lockinfo levava o PNG cru (até 1,1 MB) e a sala
+    inteira não o recebeu em 8 s: 28 telas não abriram. Reduzido, o lockinfo
+    cabe em poucos KB, e o derivado não aparece como organização."""
+    _vincula(client, hi, hm)
+    assert _sobe_logo(client, hi, "unb", "unb.png", _png(3000, 1500), "image/png").status_code == 200
+    resposta = client.get(f"/boot/v3/testes3/lockinfo/{MAC}")
+    assert len(resposta.content) < 100 * 1024
+    logo = _logo_do_cartao(resposta.json()["organization"]["logo_url"])
+    assert logo.size == (408, 204)
+    assert client.get("/api/v1/site-images/testes3/roster", headers=hi).json()["logos"] == ["unb"]
 
-    monkeypatch.setattr(roster, "LOGO_EMBUTIDO_MAX", 16)
-    client.post(f"/api/v1/site-images/testes3/machines/{MAC}/status", json={}, headers=hm)
-    client.put("/api/v1/site-images/testes3/roster", json={"roster": ROSTER}, headers=hi)
-    client.put(
-        "/api/v1/site-images/testes3/roster/logos/unb",
-        files={"file": ("unb.svg", b'<svg xmlns="http://www.w3.org/2000/svg"/>', "image/svg+xml")},
-        headers=hi,
-    )
-    client.put(
-        f"/api/v1/site-images/testes3/machines/{MAC}/binding",
-        json={"user_id": "team-001"},
-        headers=hi,
-    )
+
+def test_logo_trocado_troca_o_cartao(client, img, hi, hm):
+    _vincula(client, hi, hm)
+    _sobe_logo(client, hi, "unb", "unb.png", _png(200, 200), "image/png")
+    antes = client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()["organization"]["logo_url"]
+    _sobe_logo(client, hi, "unb", "unb.svg", SVG, "image/svg+xml")
+    depois = client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()["organization"]["logo_url"]
+    assert antes != depois
+    assert _logo_do_cartao(depois).size == (408, 204)
+
+
+def test_logo_que_nao_abre_fica_de_fora(client, img, hi, hm):
+    """Logo corrompido não derruba o lockinfo: a tela sai sem logo."""
+    _vincula(client, hi, hm)
+    _sobe_logo(client, hi, "unb", "unb.png", b"\x89PNG" + b"lixo" * 100, "image/png")
     info = client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()
-    assert info["organization"]["logo_url"] == "/boot/v3/testes3/roster/logos/unb"
+    assert info["organization"]["logo_url"] == ""
+    assert info["team"]["display_name"] == "UnB — Os Batatinhas"
+
+
+def test_svg_nao_le_arquivo_do_servidor(tmp_path):
+    """O SVG vem do integrador: `href` de arquivo não pode puxar imagem do
+    disco do servidor para dentro do cartão."""
+    from server.app.services import logo_cartao
+
+    alvo = tmp_path / "segredo.png"
+    alvo.write_bytes(_png(50, 50))
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="50" height="50"><image width="50" height="50" xlink:href="{alvo}"/></svg>'
+    ).encode()
+    from PIL import Image
+    import io
+
+    png = Image.open(io.BytesIO(logo_cartao.reduzir(svg, True))).convert("RGBA")
+    assert png.getextrema()[3] == (0, 0)  # nada desenhado: a imagem foi ignorada
+
+
+def test_put_logo_recusa_curinga(client, img, hi):
+    """`*` como organização apagava os logos de todas (glob)."""
+    _sobe_logo(client, hi, "unb", "unb.svg", SVG, "image/svg+xml")
+    for maldoso in ("*", "a*", "[a-z]", ".oculto"):
+        assert _sobe_logo(client, hi, maldoso, "x.svg", SVG, "image/svg+xml").status_code == 400
+    assert client.get("/api/v1/site-images/testes3/roster", headers=hi).json()["logos"] == ["unb"]
 
 
 def test_logo_embutido_recusa_org_com_caminho(img):

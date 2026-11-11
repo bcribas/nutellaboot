@@ -545,6 +545,17 @@ async function sendCommand(cmd) {
   } else if (!confirm(t("confirm_command", { cmd: label, n: macs.length }))) {
     return;
   }
+  let puladas = [];
+  if ((cmd === "unlock" || cmd === "cantouch") && macs.length > 1) {
+    // destravar em lote pula quem está sem disco para a prova; destravar a
+    // máquina sozinha (botão do detalhe) é o "forçar" de quem já olhou
+    puladas = macs.filter((mac) => machines.find((x) => x.mac === mac)?.disk_low);
+    for (const mac of puladas) macs.splice(macs.indexOf(mac), 1);
+    if (!macs.length) {
+      toast(t("unlock_skipped_disk", { n: puladas.length, lista: puladas.join(", ") }), true);
+      return;
+    }
+  }
   try {
     if (cmd === "lock" || cmd === "unlock") {
       const rs = await Promise.all(
@@ -559,6 +570,7 @@ async function sendCommand(cmd) {
       if (r && r.command_id) rastreador.acompanhar(api.imageId, r.command_id, cmd, macs);
     }
     toast(t("command_sent", { n: macs.length }));
+    if (puladas.length) toast(t("unlock_skipped_disk", { n: puladas.length, lista: puladas.join(", ") }), true);
     loadAll();
   } catch (e) {
     toast(`${t("error")}: ${e.message}`, true);

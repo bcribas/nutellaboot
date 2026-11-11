@@ -187,10 +187,14 @@ async def lockinfo(
 ) -> dict:
     """Dados exibidos na tela de bloqueio (time, organização, país, lugar)."""
     await _autorizar(request, image, x_nb_boot_key, key)
+    from fastapi.concurrency import run_in_threadpool
+
     from ..services import machines as m
     from .roster import lockinfo as build
 
-    return build(image, m.normalize_mac(mac))
+    # fora do loop: a primeira leitura de um logo o reduz (Pillow/resvg), e a
+    # sala inteira pede o lockinfo no mesmo segundo do bloqueio
+    return await run_in_threadpool(build, image, m.normalize_mac(mac))
 
 
 @router.get("/{image}/roster/logos/{org_id}", name="roster_logo")

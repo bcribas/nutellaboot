@@ -11,10 +11,10 @@ autenticação nenhuma, que interpolava parâmetros do usuário direto em `rm` e
 
 from __future__ import annotations
 
-import base64
 import time
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from .. import auth, fsdb
@@ -24,6 +24,7 @@ from ..services import roster as ros
 from ..services import machines as m
 from ..services import store
 from ..services import eventos
+from ..services import disco, logo_cartao
 
 router = APIRouter(prefix="/api/v1")
 
@@ -127,7 +128,7 @@ async def put_logo(
     file: UploadFile = File(...),
     p=Depends(auth.require_image_access(service_scope="roster:write")),
 ) -> dict:
-    if "/" in org_id or ".." in org_id:
+    if not logo_cartao.org_valida(org_id):
         raise HTTPException(400, "identificador de organização inválido")
     data = await file.read(LOGO_MAX + 1)
     if len(data) > LOGO_MAX:
@@ -137,12 +138,20 @@ async def put_logo(
     if kind is None:
         raise HTTPException(400, "envie SVG ou PNG")
     ext, _ = kind
-    d = store.site_image_dir(image) / "roster" / "logos"
-    d.mkdir(parents=True, exist_ok=True)
-    for old in d.glob(f"{org_id}.*"):
-        old.unlink()
-    (d / f"{org_id}.{ext}").write_bytes(data)
+    await run_in_threadpool(_grava_logo, image, org_id, ext, data)
     return {"ok": True, "org_id": org_id, "format": ext, "size": len(data)}
+
+
+def _grava_logo(image: str, org_id: str, ext: str, data: bytes) -> None:
+    """Grava o logo e já prepara o cartão reduzido: o primeiro bloqueio da
+    sala depois da troca não paga a redução."""
+    d = store.site_image_dir(image) / "roster" / "logos"
+    for velho in ("svg", "png"):
+        if velho != ext:
+            (d / f"{org_id}.{velho}").unlink(missing_ok=True)
+    fsdb.write_bytes(d / f"{org_id}.{ext}", data)
+    logo_cartao.esquecer(image, org_id)
+    logo_cartao.gerar(image, org_id)
 
 
 def _fonte(p, body: dict) -> str:
@@ -305,48 +314,15 @@ async def list_bindings(
 # --- consumido pela tela de bloqueio (sem autenticação, como o resto do boot) ---
 
 
-# Teto do logotipo embutido: o lockinfo inteiro vai na query string do tema.
-LOGO_EMBUTIDO_MAX = 512 * 1024
-
-# O cartão do logotipo: tamanho fixo e fundo branco. O fundo das telas é
-# escuro, e muito logo é escuro sobre transparente: o da USP São Carlos, preto
-# puro, sumia na final de 2026. Dos 58 logos da final, nenhum era claro sobre
-# transparente, o único caso que o branco apagaria. O tamanho fixo põe todos
-# na mesma moldura, do selo alto ao nome largo. Por fora o cartão também vai
-# em base64: o lock.js decodifica a query duas vezes (URLSearchParams e
-# decodeURIComponent), e um %22 viraria aspas dentro do src do <img>.
-CARTAO = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">'
-    '<rect width="480" height="320" rx="28" fill="#fff"/>'
-    '<image x="36" y="32" width="408" height="256" preserveAspectRatio="xMidYMid meet" href="{}"/>'
-    "</svg>"
-)
-
-
-def _data_uri(media: str, conteudo: bytes) -> str:
-    return f"data:{media};base64," + base64.b64encode(conteudo).decode()
-
-
 def _logo_url(image: str, org_id: str) -> str:
-    """O logotipo EMBUTIDO, como data: URI, dentro do `CARTAO`.
+    """O logotipo EMBUTIDO (data: URI) num cartão branco de tamanho fixo.
 
     O tema da tela é aberto de file://: um caminho "/boot/v3/..." vira
     file:///boot/v3/... e o <img> nem chega ao servidor; e, se chegasse, a rota
-    do logotipo pede a chave de boot, que um <img> não manda. Embutido, o logo
-    chega com o lockinfo (que já vem autenticado), vai para o cache da tela
-    junto com ele e aparece sem rede. A tela em campo não muda: ela já põe o
-    logo_url no <img>."""
-    if not org_id or "/" in org_id or ".." in org_id:
-        return ""
-    d = store.site_image_dir(image) / "roster" / "logos"
-    for ext, media in (("svg", "image/svg+xml"), ("png", "image/png")):
-        f = d / f"{org_id}.{ext}"
-        if f.is_file():
-            if f.stat().st_size > LOGO_EMBUTIDO_MAX:
-                return f"/boot/v3/{image}/roster/logos/{org_id}"
-            logo = _data_uri(media, f.read_bytes())
-            return _data_uri("image/svg+xml", CARTAO.format(logo).encode())
-    return ""
+    do logotipo pede a chave de boot, que um <img> não manda. O logo vai
+    reduzido (`services/logo_cartao`): cru, o lockinfo da sala inteira não
+    chegava em 8 s quando todos travavam juntos (final de 07/11/2026)."""
+    return logo_cartao.data_uri(image, org_id)
 
 
 def lockinfo(image: str, mac: str) -> dict:
@@ -371,11 +347,13 @@ def lockinfo(image: str, mac: str) -> dict:
         },
         "organization": {"id": org_id, "name": org.get("name", ""), "logo_url": logo_url},
         "country": entry.get("country", ""),
+        # a tela avisa o time e o fiscal; o destrave da sala pula a máquina
+        "warning": "low_disk" if disco.home_baixa(image, mac) else "",
     }
 
 
 def logo_response(image: str, org_id: str) -> FileResponse:
-    if "/" in org_id or ".." in org_id:
+    if not logo_cartao.org_valida(org_id):
         raise HTTPException(400, "identificador inválido")
     d = store.site_image_dir(image) / "roster" / "logos"
     for ext, media in (("svg", "image/svg+xml"), ("png", "image/png")):

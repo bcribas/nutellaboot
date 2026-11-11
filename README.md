@@ -54,7 +54,7 @@ pendrive              servidor                         máquina da sala
 
 ```bash
 cd nutellaboot3
-python3 -m venv .venv && .venv/bin/pip install -e .   # ou: pip install fastapi uvicorn[standard] python-multipart httpx
+python3 -m venv .venv && .venv/bin/pip install -e .   # ou: pip install fastapi uvicorn[standard] python-multipart httpx pillow resvg-py
 tools/nb3-init               # cria a chave de admin e a IMPRIME (uma vez só)
 tools/nb3-seed-testdata      # opcional: um modelo de exemplo e a imagem 'testes3'
 tools/nb3-dev                # sobe em http://127.0.0.1:8890

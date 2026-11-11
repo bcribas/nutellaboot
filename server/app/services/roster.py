@@ -112,4 +112,5 @@ def gravar(image: str, lista: list[dict]) -> None:
 
 def logos(image: str) -> list[str]:
     d = store.site_image_dir(image) / "roster" / "logos"
-    return sorted({f.stem for f in d.iterdir() if f.is_file()}) if d.is_dir() else []
+    # o ponto inicial é o temporário da escrita atômica (fsdb)
+    return sorted({f.stem for f in d.iterdir() if f.is_file() and not f.name.startswith(".")}) if d.is_dir() else []

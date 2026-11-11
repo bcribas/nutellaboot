@@ -371,6 +371,10 @@ def ack(image_id: str, mac: str, cid: str, result: dict) -> bool:
         image_id, cid, mac, str(result.get("status", "done")),
         output_bytes=len(str(result.get("output", "")).encode()),
     )
+    if comando in ("cleanhomenow", "precontest") and str(result.get("status", "done")) not in ("error", "failed"):
+        from . import disco  # import local: disco importa daqui
+
+        disco.marca_limpeza(image_id, mac)
     if comando in RESET_EDITORES and str(result.get("status", "done")) not in ("error", "failed"):
         # quem lê `editors_time` precisa saber desde quando ele conta
         with fsdb.locked(d):

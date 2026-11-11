@@ -52,7 +52,7 @@ def test_os_campos_que_o_moj_le_estao_no_esquema():
         schemas.SamplesWindow.model_fields
     )
     assert {"event", "image", "at", "delivery", "data"} == set(schemas.WebhookPayload.model_fields)
-    assert {"command_id", "machines"} == set(schemas.CommandResult.model_fields)
+    assert {"command_id", "machines", "skipped", "unverified"} == set(schemas.CommandResult.model_fields)
 
 
 def test_todo_esquema_e_aberto_e_todo_campo_opcional():

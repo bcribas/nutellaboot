@@ -65,6 +65,9 @@ class Operations(Aberto):
 class SysDisk(Aberto):
     home_pct: float | None = None
     home_free_mb: float | None = None
+    root_free_mb: float | None = Field(None, description="a raiz é overlay em RAM")
+    home_kind: str | None = Field(None, description="ext4 (arquivo de 20G), ntfs (diretório no Windows) ou ram; agente novo")
+    home_total_mb: float | None = Field(None, description="agente novo")
 
 
 class MachineStatus(Aberto):
@@ -84,10 +87,14 @@ class MachineStatus(Aberto):
 
 class Alert(Aberto):
     id: str | None = None
-    kind: str | None = Field(None, description="usb.storage, usb.phone, …, display.multiple, identity.duplicate")
+    kind: str | None = Field(
+        None, description="usb.storage, usb.phone, …, display.multiple, identity.duplicate, disk.home_low, disk.root_low"
+    )
     detail: str | None = None
     vendor: str | None = None
     other_mac: str | None = Field(None, description="só em identity.duplicate")
+    free_mb: int | None = Field(None, description="só em disk.*: o espaço livre quando o alerta subiu")
+    min_mb: int | None = Field(None, description="só em disk.*: o mínimo que valia")
     at: float | None = None
 
 
@@ -239,9 +246,20 @@ class BatchBindings(Aberto):
 # --- comandos ---
 
 
+class DiscoBaixo(Aberto):
+    mac: str | None = None
+    home_free_mb: int | None = None
+
+
 class CommandResult(Aberto):
-    command_id: str | None = None
+    command_id: str | None = Field(None, description="null quando o destrave da sala pulou todas as máquinas")
     machines: int | None = None
+    skipped: list[DiscoBaixo] | None = Field(
+        None, description="só no cantouch da sala: máquinas que ficaram travadas por home abaixo de MIN_HOME_FREE_GB"
+    )
+    unverified: list[DiscoBaixo] | None = Field(
+        None, description="só no cantouch da sala: home baixa num status anterior à última limpeza; destravadas"
+    )
 
 
 class CommandsAllowed(Aberto):

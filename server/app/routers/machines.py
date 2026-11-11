@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import auth, fsdb
 from ..errors import erro
-from ..services import alerts, command_log, logs, presence
+from ..services import alerts, command_log, disco, logs, presence
 from ..services import machines as m
 from ..services import eventos
 from ..services.notify import notify
@@ -109,6 +109,8 @@ async def post_status(
         )
     if res.get("alert"):
         publicar_evento(image, "alert.raised", {"mac": mac, **res["alert"], **_contexto(image, mac)})
+    for alerta in disco.confere(image, mac, body):
+        publicar_evento(image, "alert.raised", {"mac": mac, **alerta, **_contexto(image, mac)})
     return {
         "pending_commands": len(m.ready_commands(image, mac)),
         "lock": m.get_lock(image, mac),
@@ -376,7 +378,13 @@ async def list_machines(
     p=Depends(auth.require_image_access(service_scope="machines:read")),
 ) -> dict:
     maquinas = m.list_machines(image, active_since)
-    corpo = {"machines": maquinas}
+    # `disk_low`: a home abaixo de MIN_HOME_FREE_GB no último status. A tela
+    # da sede tira essas máquinas do destrave em lote (services/disco.py)
+    minimo = disco.minimo_home_mb(image)
+    for maq in maquinas:
+        livre = ((maq.get("status") or {}).get("sysdisk") or {}).get("home_free_mb")
+        maq["disk_low"] = bool(minimo and isinstance(livre, (int, float)) and livre < minimo)
+    corpo = {"machines": maquinas, "min_home_free_mb": minimo}
     # só quando não há máquina nenhuma (e sem filtro: lista vazia por
     # `active_since` é normal): é aí que o painel vazio precisa explicar que
     # alguém ESTÁ tentando, e com que identificação
@@ -458,19 +466,35 @@ async def create_command(
     if not macs:
         raise erro(400, "no_target", "nenhuma máquina alvo")
 
+    extra = {}
+    if command == "cantouch" and target == "all":
+        # destravar a SALA pula quem está sem disco para a prova; a lista
+        # explícita de MACs é o "forçar" de quem já olhou
+        macs, pulados, duvida = disco.separa(image, macs)
+        extra = {"skipped": pulados, "unverified": duvida}
+        if not macs:
+            return {"command_id": None, "machines": 0, **extra}
+
     cid = m.enqueue(image, macs, command, body.get("args", ""), int(body.get("delay", 0)), by=p.name or p.kind)
-    # `precontest` inclui travar a tela, e a trava só dura se o SERVIDOR souber
-    # dela: o agente obedece o lockstate que vem no long-poll, então o
-    # ensure_locked que o comando faz na máquina seria desfeito no ciclo
-    # seguinte — travava por segundos e caía, sem ninguém entender.
-    if command == "precontest":
+    # A trava só dura se o SERVIDOR souber dela: o agente obedece o lockstate
+    # que vem no long-poll, e aplica esse estado na mesma volta em que executa
+    # o comando. Um `cantouch` com a trava do servidor ligada destravava e
+    # retravava no mesmo segundo; foi o que o MOJ viu em 05/11/2026 (o
+    # precontest grava a trava, o cantouch não a limpava). Os três comandos de
+    # tela gravam o estado, como as rotas /lock e /unlock.
+    trava = TRAVA_DO_COMANDO.get(command)
+    if trava is not None:
         for mac in macs:
-            m.set_lock(image, mac, True, p.name)
-        publicar_evento(image, "machine.locked", {"machines": macs})
+            m.set_lock(image, mac, trava, p.name)
+        publicar_evento(image, "machine.locked" if trava else "machine.unlocked", {"machines": macs})
     for mac in macs:
         notify.wake_machine(image, mac)
     publicar_evento(image, "command.sent", {"id": cid, "command": command, "machines": len(macs)})
-    return {"command_id": cid, "machines": len(macs)}
+    return {"command_id": cid, "machines": len(macs), **extra}
+
+
+# o estado de trava que cada comando de tela deixa no servidor
+TRAVA_DO_COMANDO = {"precontest": True, "donottouch": True, "cantouch": False}
 
 
 @router.get("/site-images/{image}/commands/{command_id}")
@@ -489,17 +513,26 @@ def command_status(
     return estado
 
 
-async def _lock(image: str, macs: list[str], locked: bool, by: str) -> dict:
+async def _lock(image: str, macs: list[str], locked: bool, by: str, sala: bool = False) -> dict:
     """Trava/destrava por DOIS caminhos ao mesmo tempo: grava o estado (que a
     própria tela consulta) e enfileira o comando (que o agente executa). Se um
-    falhar, o outro resolve."""
+    falhar, o outro resolve.
+
+    `sala`: o destrave da sede inteira pula a máquina com a home abaixo do
+    mínimo (`services/disco.py`); destravar a máquina sozinha a libera."""
+    extra = {}
+    if sala and not locked:
+        macs, pulados, duvida = disco.separa(image, macs)
+        extra = {"skipped": pulados, "unverified": duvida}
+        if not macs:
+            return {"command_id": None, "machines": 0, "locked": locked, **extra}
     for mac in macs:
         m.set_lock(image, mac, locked, by)
     cid = m.enqueue(image, macs, "donottouch" if locked else "cantouch", by=by)
     for mac in macs:
         notify.wake_machine(image, mac)
     publicar_evento(image, "machine.locked" if locked else "machine.unlocked", {"machines": macs})
-    return {"command_id": cid, "machines": len(macs), "locked": locked}
+    return {"command_id": cid, "machines": len(macs), "locked": locked, **extra}
 
 
 async def _sem_lista_de_maquinas(request: Request) -> None:
@@ -542,7 +575,7 @@ async def unlock_all(
     p=Depends(auth.require_image_access(service_scope="commands:write")),
 ) -> dict:
     await _sem_lista_de_maquinas(request)
-    return await _lock(image, m.list_macs(image), False, p.name)
+    return await _lock(image, m.list_macs(image), False, p.name, sala=True)
 
 
 @router.post("/site-images/{image}/machines/{mac}/lock")

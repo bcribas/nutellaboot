@@ -1867,7 +1867,7 @@ install -d -o nutellaboot -g nutellaboot -m 0750 /var/lib/nutellaboot3
 
 git clone https://github.com/bcribas/nutellaboot.git /opt/nutellaboot3
 python3 -m venv /opt/nutellaboot3/.venv
-/opt/nutellaboot3/.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx
+/opt/nutellaboot3/.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py
 
 install -m 0644 /opt/nutellaboot3/systemd/nutellaboot3.service /etc/systemd/system/
 install -m 0644 /opt/nutellaboot3/deploy/sysctl-nutellaboot3.conf /etc/sysctl.d/60-nutellaboot3.conf
@@ -1976,6 +1976,9 @@ reinstall apaga a correção em silêncio.
 ```bash
 cd /opt/nutellaboot3
 git pull
+
+# só se o pyproject.toml ganhou dependência (a lista é a de `dependencies`)
+.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py
 
 # só se o que mudou estiver em deploy/ ou systemd/
 install -m 0644 deploy/nginx-nutellaboot3.conf /etc/nginx/sites-available/nutellaboot3

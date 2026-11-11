@@ -161,6 +161,32 @@ def build_default_schema() -> dict:
                 ),
             },
             {
+                "key": "MIN_HOME_FREE_GB",
+                "type": "select",
+                "default": "10",
+                "locked": True,
+                "options": [
+                    {"value": "0", "label": "sem mínimo"},
+                    {"value": "5", "label": "5 GB"},
+                    {"value": "10", "label": "10 GB"},
+                    {"value": "20", "label": "20 GB"},
+                ],
+                "label": _t("Home livre mínima", "Minimum free home", "Home libre mínima"),
+                "help": _t(
+                    "Espaço livre mínimo na home para a máquina começar a prova. Abaixo "
+                    "disso o boot avisa, sobe um alerta, e o destrave da sala pula a "
+                    "máquina (o destrave da máquina sozinha ainda a libera).",
+                    "Minimum free space in the home for the machine to start the "
+                    "contest. Below it the boot warns, an alert is raised, and unlocking "
+                    "the room skips the machine (unlocking that machine alone still "
+                    "releases it).",
+                    "Espacio libre mínimo en el home para que la máquina empiece la "
+                    "competencia. Por debajo, el arranque avisa, se levanta una alerta "
+                    "y el desbloqueo de la sala omite la máquina (desbloquear solo esa "
+                    "máquina todavía la libera).",
+                ),
+            },
+            {
                 "key": "DISABLE_FIREWALL",
                 "type": "bool",
                 "default": False,
