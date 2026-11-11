@@ -53,7 +53,10 @@ nb3_mountroot() {
 
     [ "$SEEDIMAGE" = t ] && seedimage
     [ -z "$noswap" ] && createandactivateswap
-    [ "$persistenthome" = y ] && mount_persistenthome
+    # home na RAM só por escolha (a entrada "modo live" põe persistenthome=n):
+    # o iPXE de uma sede que esqueceu o parâmetro deixava a sala inteira sem
+    # home no disco, calada
+    [ "$persistenthome" = n ] || mount_persistenthome
     nb_home_check
 
     nb_phase "SETUP - applying this site's configuration"

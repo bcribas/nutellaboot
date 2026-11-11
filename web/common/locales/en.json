@@ -587,6 +587,7 @@
   "display_multiple": "MORE THAN ONE MONITOR",
   "disk_home_low": "LOW DISK IN HOME (below the contest minimum)",
   "disk_root_low": "RAM ROOT ALMOST FULL",
+  "home_in_ram": "home in RAM (live mode)",
   "unlock_skipped_disk": "{n} machine(s) stay locked for lack of home disk space: {lista}. Unlock each one from its detail to release it anyway.",
   "act_show": "Show",
   "act_hide": "Hide",

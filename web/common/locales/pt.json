@@ -587,6 +587,7 @@
   "display_multiple": "MAIS DE UM MONITOR",
   "disk_home_low": "POUCO DISCO NA HOME (abaixo do mínimo para a prova)",
   "disk_root_low": "RAIZ EM RAM QUASE CHEIA",
+  "home_in_ram": "home na RAM (modo live)",
   "unlock_skipped_disk": "{n} máquina(s) continuam travadas por falta de disco na home: {lista}. Destrave cada uma pelo detalhe se quiser liberar mesmo assim.",
   "act_show": "Mostrar",
   "act_hide": "Ocultar",

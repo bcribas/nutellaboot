@@ -382,8 +382,12 @@ async def list_machines(
     # da sede tira essas máquinas do destrave em lote (services/disco.py)
     minimo = disco.minimo_home_mb(image)
     for maq in maquinas:
-        livre = ((maq.get("status") or {}).get("sysdisk") or {}).get("home_free_mb")
-        maq["disk_low"] = bool(minimo and isinstance(livre, (int, float)) and livre < minimo)
+        status = maq.get("status") or {}
+        livre = (status.get("sysdisk") or {}).get("home_free_mb")
+        maq["home_in_ram"] = disco.home_na_ram(status)
+        maq["disk_low"] = bool(
+            minimo and not maq["home_in_ram"] and isinstance(livre, (int, float)) and livre < minimo
+        )
     corpo = {"machines": maquinas, "min_home_free_mb": minimo}
     # só quando não há máquina nenhuma (e sem filtro: lista vazia por
     # `active_since` é normal): é aí que o painel vazio precisa explicar que

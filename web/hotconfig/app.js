@@ -224,8 +224,8 @@ function card(m) {
       <span>${t("firewall")} <b>${ops.firewall === true ? "ON" : ops.firewall === false ? "OFF" : "—"}</b></span>
     </div>
     <div class="bar"><i class="${memPct > 85 ? "bad" : memPct > 70 ? "warn" : ""}" style="width:${Math.min(memPct, 100)}%"></i></div>
-    ${diskPct != null ? `<div class="metrics"><span>${t("disk_home")} <b class="${diskPct >= 85 ? "hot" : ""}">${diskPct}%</b>${
-      diskFree != null ? ` · ${diskFree} MB` : ""}</span></div>
+    ${diskPct != null ? `<div class="metrics"><span>${t("disk_home")} <b class="${diskPct >= 85 || m.disk_low ? "hot" : ""}">${diskPct}%</b>${
+      diskFree != null ? ` · ${diskFree} MB` : ""}${m.home_in_ram ? ` · ${esc(t("home_in_ram"))}` : ""}</span></div>
     <div class="bar"><i class="${diskPct >= 95 ? "bad" : diskPct >= 85 ? "warn" : ""}" style="width:${Math.min(diskPct, 100)}%"></i></div>` : ""}
     <div class="metrics"><span>${
       m.online ? t("online") : st === "stale" ? t("stale") : t("offline")

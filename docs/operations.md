@@ -377,7 +377,10 @@ done
 ```
 
 As opções do menu do pendrive são parâmetros da mesma linha `kernel`:
-`cleanhome=y`, `persistenthome=n` (modo live), `factoryreset=y`. O porquê e o
+`cleanhome=y`, `persistenthome=n` (modo live), `factoryreset=y`. Desde 11/2026
+a home vai para o disco mesmo sem `persistenthome=y` na linha: home na RAM só
+com o `persistenthome=n` explícito, e a home de 20 GB que não cabe no disco
+para o boot na tela NO HOME em vez de cair na RAM. O porquê e o
 que muda no boot estão em `docs/boot-flow.md`, seção *Boot pela rede*; a página
 para as sedes é a de instalação na wiki.
 

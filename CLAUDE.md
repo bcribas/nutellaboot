@@ -644,7 +644,11 @@ O ambiente de teste tem um nginx externo que faz proxy de
   o `cleanhomenow` volta antes de a limpeza acabar. No boot, `nb_home_check`
   mostra LOW DISK (aviso, não parada) e grava `/etc/nb3-home` com o tipo da
   home (ext4, ntfs ou ram), e `nb_prune_storage` apaga as camadas fora do
-  manifest e as homes `.old`.
+  manifest e as homes `.old`. **Home na RAM só por escolha** (`persistenthome=n`,
+  a entrada "modo live" do menu): sem o parâmetro vale disco, e a home de 20G
+  que não cabe para em NO HOME, nunca cai na RAM calada. O modo live fica fora
+  do mínimo (`disco.home_na_ram`: `home_kind`, ou home e raiz com o mesmo
+  espaço livre no agente antigo).
 
 ## Pull requests
 

@@ -544,8 +544,15 @@ cada status e levanta `disk.home_low` quando a home fica abaixo do campo
 dois alertas trazem `free_mb` e `min_mb`. Eles são de mudança de estado: só
 voltam a subir depois que o espaço passou do limite com 1 GB de folga, então
 dispensar o alerta de uma máquina que continua cheia não o traz de volta. A
-lista `GET …/machines` traz `disk_low` por máquina e `min_home_free_mb` no
-corpo.
+lista `GET …/machines` traz `disk_low` e `home_in_ram` por máquina e
+`min_home_free_mb` no corpo.
+
+A home na RAM (modo live, escolhido no menu do pendrive com
+`persistenthome=n`) fica fora do mínimo: sem `disk.home_low`, sem portão no
+destrave, sem aviso na tela. O servidor a reconhece pelo `sysdisk.home_kind`
+do agente novo ou, no agente antigo, por `home_free_mb` igual a
+`root_free_mb` (o mesmo sistema de arquivos). O boot não cai mais na RAM
+sozinho, então home na RAM é sempre escolha.
 
 O corpo do `status` é JSON livre de propósito: um coletor novo em
 `parts.d/` no cliente entra sem mudança no servidor. Livre não é infinito —

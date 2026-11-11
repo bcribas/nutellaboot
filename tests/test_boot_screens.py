@@ -303,12 +303,47 @@ def test_home_abaixo_do_minimo_avisa_e_segue(tmp_path):
     assert "FIM" in saida and "REBOOT-CHAMADO" not in saida
 
 
-def test_home_na_ram_avisa_mesmo_sem_minimo(tmp_path):
-    """O arquivo de 20G não coube e a home foi para a RAM: antes isso era uma
-    linha de aviso que ninguém lia."""
-    saida = _home(tmp_path, "NB_HOME_KIND=ram\nMIN_HOME_FREE_GB=0")
-    assert "LOW DISK" in saida and "MEMORY" in saida
+def test_modo_live_nao_tem_minimo(tmp_path):
+    """Home na RAM só por escolha (a entrada "modo live" do menu põe
+    persistenthome=n): quem escolheu não leva aviso."""
+    saida = _home(tmp_path, "persistenthome=n\nMIN_HOME_FREE_GB=999999")
+    assert "LOW DISK" not in saida and "FIM" in saida
     assert (tmp_path / "raiz/etc/nb3-home").read_text().startswith("kind=ram\n")
+
+
+def _sem_espaco_para_a_home(tmp_path, plain=True):
+    d = tmp_path / "storage"
+    (tmp_path / "raiz/home").mkdir(parents=True, exist_ok=True)
+    d.mkdir(exist_ok=True)
+    script = (
+        f". {MOUNT}\nrootmnt={tmp_path / 'raiz'}\nSTORAGEDIR={d}\nIMAGEROOT=26brbrub\nFSTYPE=ntfs\n"
+        "fallocate() { return 1; }\nmount() { return 1; }\nmke2fs.good() { return 1; }\n"
+        "reboot() { echo REBOOT-CHAMADO; exit 0; }\nFSTYPE=ext4\nmount_persistenthome\necho SEGUIU\n"
+    )
+    if not plain:
+        script = "NB_UI_PLAIN=0\n" + script
+    return sh(script)
+
+
+def test_home_que_nao_cabe_para_o_boot(tmp_path):
+    """Até 11/2026 a home de 20G que não cabia virava home na RAM, calada, e o
+    time descobria no meio da prova."""
+    saida = _sem_espaco_para_a_home(tmp_path)
+    assert "NO HOME" in saida and "live mode" in saida
+    assert "REBOOT-CHAMADO" in saida and "SEGUIU" not in saida
+
+
+def test_tela_sem_home_cabe_na_tela(tmp_path):
+    saida = _sem_espaco_para_a_home(tmp_path, plain=False)
+    linhas = [x for x in saida.splitlines() if "REBOOT-CHAMADO" not in x and "PANIC" not in x]
+    assert len(linhas) <= MAX_LINHAS, f"NO HOME usa {len(linhas)} linhas"
+
+
+def test_sem_persistenthome_na_linha_vale_disco():
+    """O iPXE de uma sede que esqueceu o parâmetro deixava a sala sem home no
+    disco. Só o `persistenthome=n` explícito (modo live) vai para a RAM."""
+    main = (STUFF / "90-main.sh").read_text()
+    assert '[ "$persistenthome" = n ] || mount_persistenthome' in main
 
 
 def test_tela_de_home_cabe_na_tela(tmp_path):

@@ -48,6 +48,21 @@ def minimo_home_mb(image_id: str) -> int:
     return max(0, int(gb * 1024))
 
 
+def home_na_ram(status: dict) -> bool:
+    """A home é a RAM (modo live, escolhido no menu com persistenthome=n)?
+
+    O agente novo diz (`home_kind`); o de campo não, mas com a home na RAM
+    os dois sistemas de arquivos são o mesmo e o espaço livre é igual. Desde
+    11/2026 o boot não cai mais na RAM sozinho (para em NO HOME), então home
+    na RAM é sempre escolha, e escolha não passa pelo mínimo."""
+    sd = status.get("sysdisk") or {}
+    tipo = sd.get("home_kind")
+    if tipo:
+        return tipo == "ram"
+    home, raiz = _livre(status, "home_free_mb"), _livre(status, "root_free_mb")
+    return home is not None and home == raiz
+
+
 def _livre(status: dict, campo: str) -> float | None:
     v = (status.get("sysdisk") or {}).get(campo)
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
@@ -57,7 +72,7 @@ def confere(image_id: str, mac: str, status: dict) -> list[dict]:
     """Chamado a cada status. Devolve os alertas NOVOS (já gravados)."""
     from . import alerts
 
-    minimo = minimo_home_mb(image_id)
+    minimo = 0 if home_na_ram(status) else minimo_home_mb(image_id)
     regras = (
         ("disk_home_low", HOME, _livre(status, "home_free_mb"), minimo, "home"),
         ("disk_root_low", RAIZ, _livre(status, "root_free_mb"), RAIZ_MIN_MB, "raiz (RAM)"),
@@ -109,8 +124,9 @@ def home_baixa(image_id: str, mac: str, minimo: int | None = None) -> dict | Non
     if minimo <= 0:
         return None
     d = machine_dir(image_id, mac)
-    livre = _livre(fsdb.read_json(d / "status.json", {}) or {}, "home_free_mb")
-    if livre is None or livre >= minimo:
+    status = fsdb.read_json(d / "status.json", {}) or {}
+    livre = _livre(status, "home_free_mb")
+    if livre is None or livre >= minimo or home_na_ram(status):
         return None
     info = fsdb.read_json(d / "machine.json", {}) or {}
     visto = float(info.get("last_seen") or 0)

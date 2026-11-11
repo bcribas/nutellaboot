@@ -167,3 +167,26 @@ def test_destrave_da_frota_tambem_pula(client, img, hm, admin_key):
     assert r.status_code == 200, r.text
     res = r.json()["results"]["testes3"]
     assert res["machines"] == 1 and res["skipped"][0]["mac"] == MAC
+
+
+def test_modo_live_fica_isento(client, img, hm, hi):
+    """Home na RAM só por escolha (modo live, persistenthome=n): sem alerta de
+    home, sem portão, sem aviso na tela. O agente de campo não diz o tipo, mas
+    home e raiz no mesmo sistema de arquivos têm o mesmo espaço livre."""
+    _status(client, hm, MAC, home_gb=6, raiz_gb=6)
+    assert _tipos(client, hi, MAC) == []
+    client.post("/api/v1/site-images/testes3/lock", headers=hi)
+    corpo = client.post("/api/v1/site-images/testes3/unlock", headers=hi).json()
+    assert corpo["skipped"] == [] and corpo["machines"] == 1
+    assert client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()["warning"] == ""
+    maq = client.get("/api/v1/site-images/testes3/machines", headers=hi).json()["machines"][0]
+    assert maq["home_in_ram"] is True and maq["disk_low"] is False
+
+
+def test_agente_novo_diz_o_tipo_da_home(client, img, hm, hi):
+    sd = {"home_free_mb": 2 * GB, "root_free_mb": 9 * GB, "home_kind": "ram"}
+    client.post(f"/api/v1/site-images/testes3/machines/{MAC}/status", json={"sysdisk": sd}, headers=hm)
+    assert _tipos(client, hi, MAC) == []
+    sd["home_kind"] = "ntfs"
+    client.post(f"/api/v1/site-images/testes3/machines/{OUTRO}/status", json={"sysdisk": sd}, headers=hm)
+    assert _tipos(client, hi, OUTRO) == ["disk.home_low"]

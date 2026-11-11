@@ -132,11 +132,23 @@ mount_persistenthome() {
         NB_HOME_KIND=ext4
         return 0
     fi
-    # o fallocate falha quando a partição não tem os 20G: antes a máquina
-    # seguia com a home na RAM sem ninguém saber (nb_home_check avisa)
+    # O fallocate falha quando a partição não tem os 20G. Até 11/2026 a
+    # máquina seguia com a home na RAM, com uma linha de aviso que ninguém lia,
+    # e o time descobria no meio da prova. Home na RAM só por escolha: a
+    # entrada "modo live" do menu (persistenthome=n).
     rm -f "$_home"
-    nb_warn "continuing WITHOUT a persistent home - files will be lost on reboot"
-    return 1
+    _mph_livre=$(nb_free_mb "$STORAGEDIR")
+    nb_fatal_screen "NO HOME" \
+        "!There is no room on the disk for the home of the contest team." \
+        "" \
+        "The home is a 20 GB file on the local disk: ${_mph_livre:-?} MB are free" \
+        "on the partition used by NutellaBoot (${FSTYPE:-ext4})." \
+        "" \
+        "!What to do:" \
+        "  1. Free at least 21 GB on that partition (on Windows: empty the" \
+        "     recycle bin, remove old files) or use another machine" \
+        "  2. To run with the home in memory on purpose, choose the" \
+        "     \"live mode\" entry in the boot menu"
 }
 
 # Camadas de outras datas e homes quebradas (`.old`) ficavam no disco para
@@ -181,18 +193,16 @@ nb_free_mb() {
 # servidor ainda segura o destrave da sala (services/disco.py).
 nb_home_check() {
     _nhc_kind=${NB_HOME_KIND:-ram}
-    [ "$persistenthome" = y ] || _nhc_kind=ram
+    [ "$persistenthome" = n ] && _nhc_kind=ram
     _nhc_free=$(nb_free_mb "${rootmnt?}/home")
     _nhc_min=$(( ${MIN_HOME_FREE_GB:-10} * 1024 ))
     mkdir -p "${rootmnt?}/etc"
     printf 'kind=%s\nfree_mb=%s\n' "$_nhc_kind" "$_nhc_free" > "${rootmnt?}/etc/nb3-home"
     nb_log "home: $_nhc_kind, ${_nhc_free:-?} MB free (minimum $_nhc_min MB)"
-    _nhc_baixo=0
-    [ "$_nhc_kind" = ram ] && _nhc_baixo=1
-    [ "$_nhc_min" -gt 0 ] && [ "${_nhc_free:-0}" -lt "$_nhc_min" ] && _nhc_baixo=1
-    [ "$_nhc_baixo" = 1 ] || return 0
+    # o modo live é escolha de quem bootou: a home na RAM não tem o mínimo
+    [ "$_nhc_kind" = ram ] && return 0
+    [ "$_nhc_min" -gt 0 ] && [ "${_nhc_free:-0}" -lt "$_nhc_min" ] || return 0
     case $_nhc_kind in
-    ram) _nhc_porque="The home is in MEMORY: the disk had no room for it." ;;
     ntfs) _nhc_porque="The home is a folder on the Windows (NTFS) partition." ;;
     *) _nhc_porque="The home is a 20 GB file on the local disk." ;;
     esac
