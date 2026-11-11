@@ -68,3 +68,91 @@ def test_gapplication_sem_hold_encerra_antes_do_callback(tmp_path):
     com = subprocess.run(["gjs", str(arq), "hold"], capture_output=True, text=True, timeout=20)
     assert "encerrou antes" in sem.stdout, sem.stdout + sem.stderr
     assert "callback rodou" in com.stdout, com.stdout + com.stderr
+
+
+# --- o lockinfo cortado (final de 07/11/2026) ---------------------------------
+#
+# A sala inteira travou de uma vez, o curl cortou o lockinfo em 28 máquinas, o
+# texto cortado foi para o cache antes de ser conferido, e a reserva releu o
+# cache envenenado e lançou fora de qualquer catch: a janela nunca nasceu e o
+# processo ficou vivo e invisível. Aqui roda o loadLockInfo DE VERDADE (o
+# arquivo fatiado antes do Gtk.Application), com um curl de mentira.
+
+
+def _carregador(tmp_path, resposta: str | None, cache: str | None, servidor: bool = True) -> tuple[str, Path]:
+    binarios = tmp_path / "bin"
+    binarios.mkdir()
+    saida = tmp_path / "resposta"
+    if resposta is not None:
+        saida.write_text(resposta)
+    curl = binarios / "curl"
+    curl.write_text(f'#!/bin/sh\n[ -f "{saida}" ] && cat "{saida}"\nexit 0\n')
+    curl.chmod(0o755)
+    runtime = tmp_path / "run"
+    runtime.mkdir(mode=0o700)
+    if cache is not None:
+        (runtime / "nb3-lockinfo.json").write_text(cache)
+    js = TELA.read_text(encoding="utf-8")
+    fatia = js[: js.index("const app = new Gtk.Application")]
+    roteiro = tmp_path / "carrega.js"
+    roteiro.write_text(
+        fatia
+        + textwrap.dedent("""
+            const loop = new GLib.MainLoop(null, false);
+            try {
+                loadLockInfo((info) => { print("INFO " + JSON.stringify(info)); loop.quit(); });
+            } catch (e) {
+                print("LANCOU " + e);
+                loop.quit();
+            }
+            GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => { print("PRESO"); loop.quit(); return false; });
+            loop.run();
+        """)
+    )
+    args = ["--server", "http://servidor", "--image", "img", "--mac", "52-54-00-12-34-56"] if servidor else []
+    # XDG_RUNTIME_DIR próprio: sem ele o GDK acharia a sessão gráfica de quem
+    # roda o teste
+    env = {"PATH": f"{binarios}:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(runtime), "HOME": str(tmp_path)}
+    r = subprocess.run(["gjs", str(roteiro), *args], capture_output=True, text=True, timeout=30, env=env)
+    return r.stdout + r.stderr, runtime / "nb3-lockinfo.json"
+
+
+BOM = '{"team": {"name": "Os Batatinhas"}, "organization": {}, "warning": ""}'
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_lockinfo_cortado_nao_envenena_o_cache(tmp_path):
+    saida, cache = _carregador(tmp_path, BOM[:30], cache=None)
+    assert "INFO {}" in saida, saida
+    assert not cache.exists(), "texto cortado não pode ir para o cache"
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_lockinfo_cortado_usa_o_cache_bom(tmp_path):
+    saida, cache = _carregador(tmp_path, BOM[:30], cache=BOM)
+    assert 'INFO {"team":{"name":"Os Batatinhas"}' in saida, saida
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_lockinfo_bom_vai_para_o_cache(tmp_path):
+    saida, cache = _carregador(tmp_path, BOM, cache=None)
+    assert '"Os Batatinhas"' in saida and cache.read_text() == BOM
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+@pytest.mark.parametrize("servidor", [True, False])
+def test_cache_envenenado_nao_lanca(tmp_path, servidor):
+    """O cache cortado de uma versão antiga ainda pode estar lá: nem o caminho
+    com rede nem o sem rede podem lançar."""
+    saida, _ = _carregador(tmp_path, "", cache=BOM[:30], servidor=servidor)
+    assert "INFO {}" in saida and "LANCOU" not in saida, saida
+
+
+def test_a_janela_nasce_mesmo_sem_lockinfo():
+    """Um prazo monta a janela vazia se o lockinfo não chegar, e ela só nasce
+    uma vez."""
+    js = TELA.read_text(encoding="utf-8")
+    ativa = js[js.index('app.connect("activate"'):]
+    assert "if (montada) return;" in ativa
+    assert "monta({});" in ativa[ativa.index("GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, MONTA_EM"):]
+    assert "loadLockInfo(monta)" in ativa

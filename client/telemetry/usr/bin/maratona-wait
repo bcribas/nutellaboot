@@ -100,42 +100,67 @@ function sendPassword(typed) {
 function fetchText(url, onDone) {
     // A chave de boot vai no cabeçalho: os endpoints de boot são
     // autenticados (no nb2 qualquer um que soubesse o nome da sede lia tudo).
-    const argv = ["curl", "--silent", "--max-time", "8"];
+    const argv = ["curl", "--silent", "--max-time", "15"];
     if (bootKey) {
         argv.push("-H", "X-NB-Boot-Key: " + bootKey);
     }
     argv.push(url);
     const proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE);
     proc.communicate_utf8_async(null, null, (p, res) => {
+        // só o curl fica no try: um erro DENTRO do onDone voltava aqui e o
+        // onDone rodava de novo, com null
+        let out = null;
         try {
-            const [, out] = p.communicate_utf8_finish(res);
-            onDone(out);
+            [, out] = p.communicate_utf8_finish(res);
         } catch (e) {
-            onDone(null);
+            out = null;
         }
+        onDone(out);
     });
 }
 
 const mac = machineMac();
 
+// O lockinfo como objeto, ou null se o texto não for um JSON de objeto.
+function parseInfo(text) {
+    try {
+        const v = JSON.parse(text);
+        return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 // Dados do time: busca do servidor e guarda em cache; se não houver rede,
-// usa o cache do bloqueio anterior.
+// usa o cache do bloqueio anterior, e sem cache a tela sai sem time.
+//
+// Na final de 07/11/2026 o curl cortou o lockinfo em 28 máquinas (a sala
+// inteira travando de uma vez, com o logo cru dentro). O texto cortado ia
+// para o cache ANTES de ser conferido, o JSON.parse falhava, a reserva relia
+// o cache envenenado e falhava fora de qualquer catch: a janela nunca nascia
+// e o processo ficava vivo e invisível, que o agente tomava por tela aberta.
+// Agora só JSON válido vai para o cache, e nada aqui lança exceção.
 function loadLockInfo(onDone) {
+    const doCache = () => parseInfo(readFile(CACHE) || "") || {};
     if (!base || !image || !mac) {
-        onDone(JSON.parse(readFile(CACHE) || "{}"));
+        onDone(doCache());
         return;
     }
     fetchText(`${base}/boot/v3/${image}/lockinfo/${mac}`, (text) => {
-        if (text && text.trim().startsWith("{")) {
+        const info = text ? parseInfo(text) : null;
+        if (info) {
             try {
                 GLib.file_set_contents(CACHE, text);
             } catch (e) {}
-            onDone(JSON.parse(text));
+            onDone(info);
         } else {
-            onDone(JSON.parse(readFile(CACHE) || "{}"));
+            onDone(doCache());
         }
     });
 }
+
+// prazo para a janela nascer mesmo sem o lockinfo (o curl tem 15 s)
+const MONTA_EM = 20;
 
 const app = new Gtk.Application({ application_id: "br.com.naquadah.MaratonaLock" });
 
@@ -148,7 +173,13 @@ app.connect("activate", () => {
     // janela nascia dentro do activate por acaso. O hold segura o app até a
     // janela existir.
     app.hold();
-    loadLockInfo((info) => {
+    // A janela nasce UMA vez: com os dados do time, ou sem eles se algo der
+    // errado ou demorar. Tela de bloqueio sem nome de time ainda bloqueia; a
+    // que não abre, não.
+    let montada = false;
+    const monta = (info) => {
+      if (montada) return;
+      montada = true;
       try {
         const display = Gdk.Display.get_default();
         const nMonitors = display ? display.get_n_monitors() : 1;
@@ -237,7 +268,17 @@ app.connect("activate", () => {
       } finally {
         app.release();
       }
+    };
+    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, MONTA_EM, () => {
+        monta({});
+        return GLib.SOURCE_REMOVE;
     });
+    try {
+        loadLockInfo(monta);
+    } catch (e) {
+        logError(e, "maratona-lock: falha ao ler o lockinfo");
+        monta({});
+    }
 });
 
 app.run([]);

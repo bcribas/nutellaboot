@@ -300,6 +300,29 @@ def test_a_parte_de_disco_emite_json_valido(tmp_path):
     for campo in ("home_used_mb", "home_free_mb", "home_pct", "root_free_mb"):
         assert campo in disco, f"faltou {campo}"
     assert 0 <= disco["home_pct"] <= 100
+    assert disco["home_total_mb"] == disco["home_used_mb"] + disco["home_free_mb"]
+    assert "home_kind" not in disco  # sem o arquivo do boot, não inventa
+
+
+def test_a_parte_de_disco_diz_como_a_home_foi_montada(tmp_path):
+    """O boot grava /etc/nb3-home (nb_home_check): a home em RAM ou numa pasta
+    do Windows explica a sala que reclama de disco cheio."""
+    import json
+    import os
+    import subprocess
+
+    tipo = tmp_path / "nb3-home"
+    tipo.write_text("kind=ram\nfree_mb=6400\n")
+    parte = REPO / "client" / "telemetry" / "usr" / "share" / "mlog" / "parts.d" / "25-disco.sh"
+    r = subprocess.run(
+        ["bash", str(parte)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "NB_DISCO_HOME": str(tmp_path), "NB_DISCO_ROOT": str(tmp_path), "NB_DISCO_TIPO": str(tipo)},
+        timeout=30,
+    )
+    assert r.returncode == 0, r.stderr
+    assert json.loads("{" + r.stdout + "}")["sysdisk"]["home_kind"] == "ram"
 
 
 # --- os coletores novos: pressão, OOM, ociosidade, hardware, relógio ---------

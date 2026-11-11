@@ -236,3 +236,17 @@ def test_a_senha_vai_pelo_fifo_e_nunca_por_argumento():
     # e não há mais NUL literal dentro de string (era corrompível por qualquer
     # normalização de texto)
     assert "\x00" not in js
+
+
+def test_destravar_tela_que_ja_fechou_nao_e_falha(tmp_path):
+    """A tela se fecha sozinha ao ler "unlocked" no lockstate. Se ela saiu entre
+    o pgrep e o pkill, o pkill devolvia 1 e o ack do cantouch saía "failed"
+    (16 máquinas na final de 07/11/2026)."""
+    script = _funcoes("ensure_unlocked") + """
+log() { :; }
+pgrep() { return 0; }   # viu a tela...
+pkill() { return 1; }   # ...que fechou antes do pkill
+ensure_unlocked && echo OK
+"""
+    r = _roda(script, STATE_DIR=tmp_path)
+    assert "OK" in r.stdout, r.stdout + r.stderr

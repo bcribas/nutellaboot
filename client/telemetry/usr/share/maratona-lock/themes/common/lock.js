@@ -15,30 +15,39 @@
       dont_touch: "NÃO mexa no mouse nem no teclado",
       wait: "A prova vai começar. Aguarde a orientação da equipe.",
       seat: "Lugar",
+      low_disk: "Pouco espaço em disco nesta máquina: chame a organização antes de começar.",
     },
     en: {
       title: "Please wait",
       dont_touch: "Do NOT touch the mouse or the keyboard",
       wait: "The contest is about to start. Please wait for the staff.",
       seat: "Seat",
+      low_disk: "Low disk space on this machine: call the staff before starting.",
     },
     es: {
       title: "Espere",
       dont_touch: "NO toque el ratón ni el teclado",
       wait: "La prueba va a comenzar. Espere las indicaciones del equipo.",
       seat: "Puesto",
+      low_disk: "Poco espacio en disco en esta máquina: llame a la organización antes de empezar.",
     },
   };
 
   const params = new URLSearchParams(location.search);
   const lang = MSG[params.get("lang")] ? params.get("lang") : "pt";
 
+  // O maratona-wait codifica uma vez e o URLSearchParams já decodifica: o
+  // decodeURIComponent a mais quebrava com um "%" no nome do time ("100%") e a
+  // tela saía sem time. Fica como reserva para quem codificou duas vezes.
   function info() {
-    try {
-      return JSON.parse(decodeURIComponent(params.get("info") || "{}"));
-    } catch (e) {
-      return {};
+    const bruto = params.get("info") || "{}";
+    for (const texto of [bruto, null]) {
+      try {
+        const v = JSON.parse(texto === null ? decodeURIComponent(bruto) : texto);
+        if (v && typeof v === "object") return v;
+      } catch (e) {}
     }
+    return {};
   }
 
   // Avisa quando alguém encosta no mouse/teclado, com escalada visual.
@@ -77,6 +86,7 @@
 
   // Preenche os elementos comuns a todos os temas.
   function fillCommon(data, t) {
+    data = data || {};
     const set = function (sel, text) {
       const el = document.querySelector(sel);
       if (el) el.textContent = text;
@@ -89,7 +99,26 @@
     set("#site", data.site || "");
     const logo = document.querySelector("#logo");
     if (logo && org.logo_url) {
-      logo.innerHTML = '<img src="' + org.logo_url + '" alt="">';
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = org.logo_url;
+      logo.replaceChildren(img);
+    }
+    // home abaixo do mínimo da prova: o servidor segura o destrave da sala, e
+    // o time e o fiscal precisam saber por quê
+    if (data.warning === "low_disk" && !document.querySelector("#nb3-low-disk")) {
+      const aviso = document.createElement("div");
+      aviso.id = "nb3-low-disk";
+      aviso.style.cssText =
+        "position:fixed;left:0;right:0;bottom:0;padding:18px 24px;background:#b00020;" +
+        "color:#fff;font:600 22px sans-serif;text-align:center;z-index:9999";
+      allLanguages("low_disk").forEach(function (m) {
+        const linha = document.createElement("div");
+        linha.textContent = m.text;
+        if (!m.primary) linha.style.opacity = "0.85";
+        aviso.appendChild(linha);
+      });
+      document.body.appendChild(aviso);
     }
     const messages = document.querySelector("#messages");
     if (messages) {

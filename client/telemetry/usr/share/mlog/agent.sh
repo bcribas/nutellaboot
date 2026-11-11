@@ -159,7 +159,11 @@ ensure_unlocked() {
     rm -f "$STATE_DIR/locked"
     pgrep -f maratona-wait > /dev/null || return 0
     log "fechando a tela de bloqueio"
+    # a tela se fecha sozinha ao ler "unlocked" no lockstate: se ela saiu entre
+    # o pgrep e o pkill, o 1 do pkill virava ack "failed" de um destrave que
+    # deu certo (16 máquinas na final de 07/11/2026)
     pkill -f maratona-wait
+    return 0
 }
 
 lock_watchdog() {

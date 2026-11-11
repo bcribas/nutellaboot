@@ -42,5 +42,18 @@ if home:
 if raiz:
     saida["root_free_mb"] = raiz["free_mb"]
 
+# como a home foi montada no boot (nb_home_check, client/stuff/40-mount.sh):
+# ext4 (arquivo de 20G), ntfs (pasta no Windows) ou ram (sem disco para ela)
+try:
+    with open(os.environ.get("NB_DISCO_TIPO", "/etc/nb3-home")) as fh:
+        for linha in fh:
+            chave, _, valor = linha.strip().partition("=")
+            if chave == "kind" and valor in ("ext4", "ntfs", "ram"):
+                saida["home_kind"] = valor
+except OSError:
+    pass
+if home:
+    saida["home_total_mb"] = home["used_mb"] + home["free_mb"]
+
 print(json.dumps({"sysdisk": saida}, ensure_ascii=False)[1:-1])
 PY
