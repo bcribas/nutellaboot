@@ -615,6 +615,28 @@ servidor em texto puro, e é o **único** ponto que não valida certificado —
 justamente porque existe para tornar a validação possível logo em seguida. O
 ajuste só acontece se o desvio passar de 60 segundos.
 
+O acerto roda **dentro do laço da rede, antes de cada teste com certificado**
+(`nb_synctime quick` e depois `nb_online`). Até 11/2026 ele rodava só depois
+do primeiro `nb_online` bem-sucedido, que com a data no passado nunca vinha:
+a máquina terminava em NO NETWORK, ou em NO WIFI culpando o DHCP, e a sala ia
+procurar cabo. Hoje:
+
+- a resposta do `/time` só vale se for um número de 10 dígitos não anterior à
+  data do carimbo do initrd (`/etc/nutellaboot-build`): sem TLS, uma página de
+  portal cativo com dígitos não pode virar relógio;
+- relógio antes da data do initrd é certamente errado. Se a rede não veio
+  assim, a tela é **CLOCK** (acertar a data na BIOS, trocar a bateria do
+  CMOS), não NO NETWORK;
+- com o relógio em dia, endereço na mão e o certificado recusado (código 5 do
+  wget), a tela é NO SERVER com esse motivo;
+- o RTC não é gravado (`hwclock -w`): máquina com Windows guarda o RTC em
+  hora local, e gravar UTC adiantaria ou atrasaria o relógio do Windows.
+
+O conserto está no initrd: chega à máquina com o pendrive regravado (no boot
+seguinte que conseguir chegar ao stuff) ou com o initrd novo no servidor de
+boot pela rede. Uma máquina presa neste laço com o pendrive antigo não se
+atualiza sozinha: acerte a data na BIOS uma vez.
+
 Há um teste (`test_no_disabled_certificate_check`) que varre os scripts do
 cliente e falha se aparecer `--check-certificate=false` ou
 `--no-check-certificate` em qualquer lugar que não seja essa chamada de hora.

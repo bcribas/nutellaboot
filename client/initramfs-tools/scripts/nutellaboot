@@ -705,10 +705,20 @@ nb_resolvconf() {
     done
 }
 
+# O primeiro contato com o servidor, já com o certificado conferido. O código
+# do wget fica em NB_ONLINE_RC: 5 é a verificação do TLS, e com o relógio no
+# passado (BIOS sem bateria) é ela que falha, não a rede.
 nb_online() {
     _out=$(wget.good -q -O - --timeout=10 --tries=1 \
         --ca-certificate="$NB_CA_BUNDLE" "$NB_SERVER/boot/v3/sanity" 2> /dev/null)
+    NB_ONLINE_RC=$?
     echo "$_out" | grep -q penguin
+}
+
+# Há endereço IPv4 em alguma interface? Separa "o DHCP não respondeu" de "tem
+# rede e o servidor não respondeu".
+nb_has_address() {
+    ip -4 -o addr show scope global 2> /dev/null | grep -q inet
 }
 
 # nb_post <caminho> <destino> — busca um recurso do servidor enviando a chave
@@ -730,8 +740,7 @@ nb_wifi_screen() {
         "Reason: $NB_WIFI_REASON" \
         "Last state: ${NB_WIFI_STATE:-unknown}" \
         "" \
-        "The system is downloaded over the network at every boot, so the" \
-        "machine cannot continue without it." \
+        "The system is downloaded over the network at every boot." \
         "" \
         "!What to check, in this order:" \
         "  1. wifi.conf on the USB drive: the network name and the" \
@@ -864,62 +873,148 @@ configure_localnetwork() {
             configure_networking
             nb_resolvconf
             log_end_msg
+            nb_synctime quick
             nb_online && return 0
-            nb_warn "no connection over the wired network; trying wifi"
+            nb_why_offline "wired network"
         fi
 
         if configure_wifi; then
             nb_net_reset
             configure_networking
             nb_resolvconf
+            nb_synctime quick
             nb_online && return 0
-            # associou e o DHCP não veio: outro problema, outra ação — e o
-            # estado do rádio ainda é o que a tela precisa mostrar
+            nb_why_offline "wifi"
+            # associou e o servidor não veio: o estado do rádio ainda é o que a
+            # tela precisa mostrar, e o motivo depende de ter vindo endereço
             nb_wifi_state
-            NB_WIFI_REASON="wifi is connected but no address came from DHCP"
+            if nb_has_address; then
+                NB_WIFI_REASON="wifi is connected and has an address, but the server did not answer"
+            else
+                NB_WIFI_REASON="wifi is connected but no address came from DHCP"
+            fi
         fi
         sleep 5
         _nbn_try=$((_nbn_try + 1))
     done
+    # Relógio antes da data deste initrd: o TLS não tem como passar, e a rede
+    # pode estar perfeita. Antes desta tela a sala via NO NETWORK e ia
+    # procurar cabo (BIOS sem bateria volta para uma data velha a cada boot).
+    nb_clock_behind && nb_clock_screen
     # A falha do rádio tem tela própria: a lista de "confira o cabo e o switch"
     # não serve para quem está tentando por wifi, e o motivo já é conhecido.
     [ -n "$NB_WIFI_REASON" ] && nb_wifi_screen
+    [ "${NB_ONLINE_RC:-0}" = 5 ] && nb_has_address &&
+        nb_no_server_screen "the secure connection was refused (certificate check failed)"
     nb_fatal_screen "NO NETWORK" \
         "!This machine could not reach the network." \
-        "" \
         "Server: $NB_SERVER" \
         "" \
-        "The system is downloaded over the network at every boot, so the" \
-        "machine cannot continue without it." \
-        "" \
         "!What to check, in this order:" \
-        "  1. Is the network cable plugged in at both ends?" \
-        "     Look for the link light on the network port." \
-        "  2. Are the other machines in this room booting normally?" \
-        "     If they are, the problem is this machine's cable or port." \
-        "     If none of them boot, the problem is the room's switch" \
-        "     or the internet link." \
-        "  3. Using wifi? Check that wifi.conf on the USB drive has the" \
-        "     right network name and password (case matters)." \
+        "  1. Network cable plugged in at both ends? (link light on the port)" \
+        "  2. Others booting? Yes: this cable or port. No: room switch or link" \
+        "  3. Using wifi? Name and password in wifi.conf (case matters)" \
         "  4. Is DHCP working in this room?"
 }
 
 # --- 3. relógio -------------------------------------------------------------
 
 # Certificado TLS é validado contra a data do sistema; máquina com RTC zerado
-# ou fora de hora falharia a verificação. O /time é HTTP simples de propósito:
-# ele existe justamente para tornar o HTTPS possível.
+# ou fora de hora falharia a verificação. O /time vem SEM conferir o
+# certificado: ele existe justamente para tornar o HTTPS possível.
+#
+# Por isso ele roda ANTES de cada teste com certificado (nb_online, no laço da
+# rede). Até 11/2026 rodava só depois de um nb_online bem-sucedido, que com o
+# relógio no passado nunca vinha: a máquina terminava em NO NETWORK.
+#
+# A resposta não é conferida pelo TLS, então só vale um número de 10 dígitos
+# não anterior à data deste initrd: uma página de portal cativo com dígitos
+# não vira relógio. O RTC não é gravado (sem hwclock -w): máquina de
+# laboratório com Windows guarda o RTC em hora local.
+#
+# `nb_synctime quick` é a versão do laço: uma tentativa curta, para não somar
+# 20 s a cada rodada quando a rede está fora.
 nb_synctime() {
-    _epoch=$(wget.good -q -O - --timeout=10 --tries=2 --no-check-certificate \
-        "$NB_SERVER/boot/v3/time" 2>/dev/null | tr -dc '0-9')
-    [ -z "$_epoch" ] && return 1
-    _now=$(date +%s)
-    _diff=$((_epoch - _now))
-    [ "$_diff" -lt 0 ] && _diff=$((-_diff))
-    if [ "$_diff" -gt 60 ]; then
-        date -s "@$_epoch" > /dev/null 2>&1
-        nb_log "clock corrected (was off by ${_diff}s)"
+    if [ "$1" = quick ]; then
+        _nst_t=5 _nst_n=1
+    else
+        _nst_t=10 _nst_n=2
     fi
+    _nst_raw=$(wget.good -q -O - --timeout="$_nst_t" --tries="$_nst_n" --no-check-certificate \
+        "$NB_SERVER/boot/v3/time" 2> /dev/null)
+    _nst_epoch=$(printf '%s' "$_nst_raw" | tr -d ' \r\n')
+    case $_nst_epoch in
+    "" | *[!0-9]*) return 1 ;;
+    esac
+    [ "${#_nst_epoch}" -eq 10 ] || return 1
+    _nst_min=$(nb_build_epoch)
+    [ "$_nst_epoch" -ge "${_nst_min:-1700000000}" ] || return 1
+    _nst_now=$(date +%s)
+    _nst_diff=$((_nst_epoch - _nst_now))
+    [ "$_nst_diff" -lt 0 ] && _nst_diff=$((-_nst_diff))
+    [ "$_nst_diff" -gt 60 ] || return 0
+    if date -s "@$_nst_epoch" > /dev/null 2>&1; then
+        nb_log "clock corrected (was off by ${_nst_diff}s)"
+        return 0
+    fi
+    nb_warn "the clock is off by ${_nst_diff}s and could not be set"
+    return 1
+}
+
+# A data deste initrd (AAAAMMDD do carimbo de tools/nb3-build-initrd), ou vazio.
+nb_build_date() {
+    sed -n '1s/^\([0-9]\{8\}\)-.*/\1/p' "${NB_BUILD_FILE:-/etc/nutellaboot-build}" 2> /dev/null
+}
+
+# A mesma data em segundos (meia-noite UTC), ou vazio. Conta de calendário
+# feita à mão: o `date -d` do busybox não é confiável para isso.
+nb_build_epoch() {
+    nb_build_date | awk '{
+        a = substr($0, 1, 4) + 0; m = substr($0, 5, 2) + 0; d = substr($0, 7, 2) + 0
+        if (m <= 2) { a -= 1; m += 12 }
+        dias = 365 * a + int(a / 4) - int(a / 100) + int(a / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469
+        printf "%.0f", dias * 86400
+    }'
+}
+
+# O relógio está antes da data deste initrd? Então está certamente errado.
+nb_clock_behind() {
+    _ncb_b=$(nb_build_date)
+    [ -n "$_ncb_b" ] || return 1
+    [ "$(date -u +%Y%m%d)" -lt "$_ncb_b" ]
+}
+
+# Uma linha no console por rodada, dizendo o que se sabe da falha.
+nb_why_offline() {
+    if nb_clock_behind; then
+        nb_warn "no connection over the $1: the clock says $(date -u +%Y-%m-%d), before this boot drive was built"
+    elif [ "${NB_ONLINE_RC:-0}" = 5 ]; then
+        nb_warn "no connection over the $1: the secure connection was refused (certificate)"
+    else
+        nb_warn "no connection over the $1"
+    fi
+    [ "$1" = "wired network" ] && nb_log "trying wifi"
+    return 0
+}
+
+# A data da máquina está no passado: com ela, toda verificação de
+# certificado falha e a rede parece fora. Tela própria, porque o conserto é
+# na BIOS e não no cabo.
+nb_clock_screen() {
+    nb_fatal_screen "CLOCK" \
+        "!The clock of this machine is wrong: secure connections fail." \
+        "" \
+        "Machine date: $(date -u '+%Y-%m-%d %H:%M') UTC" \
+        "Server:       $NB_SERVER" \
+        "" \
+        "The network may be fine. The server certificate is checked" \
+        "against this date, and a date in the past fails every check." \
+        "" \
+        "!What to do:" \
+        "  1. Enter the BIOS setup and set the date and time" \
+        "  2. If the date goes back after a power off, the CMOS battery" \
+        "     is dead: replace it (a coin cell, CR2032 on most boards)" \
+        "  3. If the date is right, check the cable and the network"
 }
 
 # --- 4. stuff ---------------------------------------------------------------
@@ -942,20 +1037,13 @@ nb_fetch_stuff() {
 nb_no_server_screen() {
     nb_fatal_screen "NO SERVER" \
         "!The network works, but the NutellaBoot server did not answer." \
-        "" \
-        "Server: $NB_SERVER" \
-        "Image:  $IMAGEROOT" \
+        "Server: $NB_SERVER  Image: $IMAGEROOT" \
         "Reason: $1" \
         "" \
         "!What to check:" \
-        "  1. Is the server name above the right one for this site?" \
-        "     It is set by NB_SERVER in nutellaboot.conf on the USB drive." \
-        "  2. Can this room reach the internet at all?" \
-        "     A captive portal (hotel/campus login page) also causes this." \
-        "  3. If the clock of this machine is very wrong, the secure" \
-        "     connection is refused. Check the date in the BIOS setup;" \
-        "     a dead CMOS battery gives exactly this symptom." \
-        "  4. Ask whoever runs the server whether it is up."
+        "  1. Right server, and is it up? (NB_SERVER in nutellaboot.conf)" \
+        "  2. Internet in the room? A captive portal (login page) does this" \
+        "  3. Date in the BIOS: a dead CMOS battery refuses secure links"
 }
 
 # A partição do pendrive não foi lida: sem sede, chave e servidor não há o que
@@ -987,8 +1075,10 @@ mountroot() {
 
     nb_phase "NETWORK - connecting to the network"
     configure_localnetwork
+    # o laço já acertou o relógio antes de cada teste; esta é a tentativa
+    # completa, para o caso de o acerto rápido ter perdido a corrida
     nb_synctime
-    nb_online || nb_no_server_screen "the server answered before, but not after the clock was corrected"
+    nb_online || nb_no_server_screen "the server answered before, but not on the second check"
 
     nb_fetch_stuff || nb_no_server_screen "the boot script could not be downloaded"
     log_begin_msg "Running the boot script from the server"
