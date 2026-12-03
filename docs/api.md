@@ -404,8 +404,13 @@ imagem e devolve as credenciais para repassar.
 | GET | `/api/v1/site-images/{img}/wallpaper` | C, I (`?tk=` ou cookie) | — | o arquivo, para a prévia |
 
 Campos marcados como `locked` no esquema só aceitam escrita de administração
-(ou se a imagem estiver marcada `unlocked`). Senhas nunca voltam pela API:
-guardam-se apenas como hash com sal, e enviar vazio mantém a atual.
+(ou se a imagem estiver marcada `unlocked`). Numa imagem Oficial, o campo
+`locked` vale o padrão do modelo ou o valor que a administração gravou nele com
+a imagem já Oficial (guardado à parte, em `admin_locked` no `config.json`);
+gravar o próprio padrão do modelo desfaz esse valor. O que o dono salvou
+enquanto a imagem era Livre, ou antes de o cadeado existir, não vale. Senhas
+nunca voltam pela API: guardam-se apenas como hash com sal, e enviar vazio
+mantém a atual.
 
 **O papel de parede pode vir do MODELO.** A organização define um no modelo e
 toda sede dele passa a usá-lo:

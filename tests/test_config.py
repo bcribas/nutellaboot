@@ -85,11 +85,70 @@ def test_locked_field_allowed_for_admin(client, data_root, img, admin_key):
 def test_locked_field_value_ignored_when_relocked(data_root, img):
     """Valor salvo enquanto a imagem estava desbloqueada não pode vazar para a
     máquina depois que o campo volta a ser bloqueado."""
+    info = fsdb.read_json(data_root / "site-images" / "testes3" / "image.json")
+    info["unlocked"] = True  # a imagem do fixture nasce Oficial: o teste é da fase Livre
+    fsdb.write_json(data_root / "site-images" / "testes3" / "image.json", info)
     cfg.write_values("testes3", {"DISABLE_FIREWALL": True}, is_admin=True)
     info = fsdb.read_json(data_root / "site-images" / "testes3" / "image.json")
     info["unlocked"] = False
     fsdb.write_json(data_root / "site-images" / "testes3" / "image.json", info)
     assert cfg.effective_values("testes3")["DISABLE_FIREWALL"] is False
+
+
+def _oficial(data_root, imagem="testes3"):
+    info = fsdb.read_json(data_root / "site-images" / imagem / "image.json")
+    info["unlocked"] = False
+    fsdb.write_json(data_root / "site-images" / imagem / "image.json", info)
+
+
+def test_a_administracao_muda_campo_travado_da_imagem_oficial(client, data_root, img, admin_key):
+    """O defeito de 12/2026: o configureitor deixava a administração editar o
+    campo travado de uma sede Oficial, o PUT respondia 200 e a leitura voltava
+    o padrão do modelo. A mudança sumia sem aviso, na tela e na máquina."""
+    from server.app.services import stuffgen
+
+    _oficial(data_root)
+    ha = {"Authorization": f"Bearer {admin_key}"}
+    r = client.put("/api/v1/site-images/testes3/config", json={"values": {"DISABLE_FIREWALL": True}}, headers=ha)
+    assert r.status_code == 200 and r.json()["values"]["DISABLE_FIREWALL"] is True
+    assert client.get("/api/v1/site-images/testes3/config", headers=ha).json()["values"]["DISABLE_FIREWALL"] is True
+    assert "DISABLE_FIREWALL='t'" in stuffgen.render("testes3")
+    # gravar o padrão do modelo desfaz: a imagem volta a seguir o modelo
+    cfg.write_values("testes3", {"DISABLE_FIREWALL": False}, is_admin=True)
+    assert "DISABLE_FIREWALL" not in cfg.valores_da_administracao("testes3")
+
+
+def test_salvar_o_formulario_inteiro_nao_congela_os_padroes(data_root, img):
+    """O "Salvar" do configureitor manda todos os campos: os travados iguais ao
+    padrão não podem virar valor desta imagem, senão a mudança do padrão do
+    modelo deixaria de chegar a ela."""
+    _oficial(data_root)
+    cfg.write_values("testes3", dict(cfg.effective_values("testes3")), is_admin=True)
+    assert cfg.valores_da_administracao("testes3") == {}
+
+
+def test_o_que_o_dono_salvou_livre_nao_vale_depois_de_oficial(client, data_root, img, h_img):
+    info = fsdb.read_json(data_root / "site-images" / "testes3" / "image.json")
+    info["unlocked"] = True
+    fsdb.write_json(data_root / "site-images" / "testes3" / "image.json", info)
+    r = client.put("/api/v1/site-images/testes3/config", json={"values": {"DISABLE_FIREWALL": True}}, headers=h_img)
+    assert r.status_code == 200
+    _oficial(data_root)
+    assert cfg.effective_values("testes3")["DISABLE_FIREWALL"] is False
+    assert cfg.valores_da_administracao("testes3") == {}
+
+
+def test_senha_de_root_que_a_administracao_da_a_sede_oficial(data_root):
+    from server.app.services import store, stuffgen
+
+    _modelo_padrao(data_root)
+    store.set_schema_field("t", "ROOT_PASSWORD", {"default": "da-organizacao", "locked": True})
+    store.create_site_image("sala9", "S", "t")
+    padrao = [l for l in stuffgen.render("sala9").splitlines() if l.startswith("NB_ROOT_PW_HASH=")][0]
+    cfg.write_values("sala9", {"ROOT_PASSWORD": "so-desta-sede"}, is_admin=True)
+    propria = [l for l in stuffgen.render("sala9").splitlines() if l.startswith("NB_ROOT_PW_HASH=")][0]
+    assert propria != padrao
+    assert cfg.valores_da_administracao("sala9")["ROOT_PASSWORD_HASH"] in propria
 
 
 def test_password_is_hashed_never_stored_plain(data_root, img, client, h_img):

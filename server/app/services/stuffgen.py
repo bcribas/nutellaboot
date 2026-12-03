@@ -170,7 +170,9 @@ def render(image_id: str) -> str:
         # manda na própria configuração, cadeado do modelo ou não
         unlocked = bool((store.get_site_image(image_id) or {}).get("unlocked"))
         travado = campo_root.get("locked") and not unlocked
-        roothash = padrao if travado else (propria or padrao)
+        # trancado: o que a administração deu a esta imagem, senão o do modelo
+        fixa = config.valores_da_administracao(image_id).get("ROOT_PASSWORD_HASH", "")
+        roothash = (fixa or padrao) if travado else (propria or padrao)
     if roothash:
         lines.append(f"NB_ROOT_PW_HASH={_sh_quote(roothash)}")
 

@@ -90,11 +90,16 @@ def _field_map(schema: dict) -> dict:
 
 def effective_values(image_id: str) -> dict:
     """Valores atuais: padrão do esquema, sobrescrito pelo que a imagem salvou.
-    Campos bloqueados sempre voltam ao padrão do modelo."""
+
+    Campo com cadeado numa imagem Oficial vale o padrão do modelo, ou o valor
+    que a ADMINISTRAÇÃO gravou nele com a imagem já Oficial
+    (`valores_da_administracao`). O que o dono salvou enquanto a imagem era
+    Livre, ou antes de o cadeado existir, fica em `values` e não vale aqui."""
     schema = schema_for(image_id)
     info = get_site_image(image_id) or {}
     unlocked = bool(info.get("unlocked"))
     saved = config_values(image_id)
+    fixos = valores_da_administracao(image_id)
 
     if not schema.get("fields"):
         # Template sem schema.json: em vez de mandar a máquina bootar sem
@@ -107,7 +112,7 @@ def effective_values(image_id: str) -> dict:
         if f.get("type") == "password":
             continue  # senha não é devolvida
         if f.get("locked") and not unlocked:
-            out[key] = f.get("default")
+            out[key] = fixos.get(key, f.get("default"))
         else:
             out[key] = saved.get(key, f.get("default"))
     return out
@@ -256,6 +261,15 @@ def pode_editar(image_id: str, key: str, *, is_admin: bool) -> bool:
     return bool(is_admin or (get_site_image(image_id) or {}).get("unlocked"))
 
 
+def valores_da_administracao(image_id: str) -> dict:
+    """Os valores que a administração deu a campos com cadeado DESTA imagem
+    enquanto ela era Oficial. Até 12/2026 a gravação respondia 200 e o valor
+    era descartado na leitura: o configureitor mostrava o campo editável para
+    a administração, e a mudança sumia sem aviso."""
+    conf = fsdb.read_json(site_image_dir(image_id) / "config.json", {}) or {}
+    return dict(conf.get("admin_locked") or {})
+
+
 def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
     schema = schema_for(image_id)
     fields = _field_map(schema)
@@ -266,12 +280,14 @@ def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
     with fsdb.locked(d):
         current = fsdb.read_json(d / "config.json", {"values": {}}) or {"values": {}}
         values = dict(current.get("values", {}))
+        fixos = dict(current.get("admin_locked") or {})
 
         for key, value in incoming.items():
             field = fields.get(key)
             if field is None:
                 raise ConfigError(f"{key}: campo não existe neste modelo")
-            if field.get("locked") and not (is_admin or unlocked):
+            travado = bool(field.get("locked")) and not unlocked
+            if travado and not is_admin:
                 # mesma condição de `pode_editar`, aplicada aqui em lote para
                 # não reler o esquema uma vez por campo
                 raise ConfigError(f"{key}: campo bloqueado pela organização da maratona")
@@ -281,8 +297,22 @@ def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
                 if value == "":
                     continue
                 values[f"{key}_HASH"] = hash_do_campo(field, _coerce(field, value))
+                if travado:
+                    fixos[f"{key}_HASH"] = values[f"{key}_HASH"]
                 continue
             values[key] = _coerce(field, value)
+            if travado:
+                # A administração mudando o campo travado desta imagem. Gravar
+                # o padrão do modelo desfaz (a imagem volta a seguir o modelo):
+                # o "Salvar" do configureitor manda todos os campos, e sem isso
+                # cada salvamento congelaria os padrões do dia nesta imagem.
+                if values[key] == field.get("default"):
+                    fixos.pop(key, None)
+                else:
+                    fixos[key] = values[key]
 
-        fsdb.write_json(d / "config.json", {"values": values})
+        conf = {"values": values}
+        if fixos:
+            conf["admin_locked"] = fixos
+        fsdb.write_json(d / "config.json", conf)
     return effective_values(image_id)
