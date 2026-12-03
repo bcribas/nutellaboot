@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NutellaBoot 3 — Temas da tela de bloqueio</title>
+<title>NutellaBoot 3: Temas da tela de bloqueio</title>
 <link rel="icon" href="/common/favicon.png">
 <link rel="stylesheet" href="/common/style.css">
 <style>
@@ -16,53 +16,50 @@
 </head>
 <body>
 <header class="topbar">
-  <h1>Temas da tela de bloqueio</h1>
+  <h1 data-i18n="lock_preview_title"></h1>
   <span class="spacer"></span>
   <span id="lang"></span>
 </header>
 <main class="wide">
-  <p class="intro">
-    Pré-visualização dos temas embarcados na imagem. Escolha o tema no
-    configureitor (campo <code>LOCK_THEME</code>); ele é renderizado localmente
-    na máquina, sem depender de rede.
-  </p>
+  <p class="intro" data-i18n="lock_preview_intro"></p>
   <div class="themes" id="themes"></div>
 </main>
 <script type="module">
-import { init } from "/common/i18n.js";
+import { currentLang, init, t } from "/common/i18n.js";
 import { montarAjuda } from "/common/ajuda.js";
 
-const TEMAS = [
-  { id: "classico", nome: "Clássico" },
-  { id: "animado", nome: "Animado" },
-  { id: "minimal", nome: "Minimalista" },
-];
+// a prévia segue o idioma da página: o tema recebe ?lang= como na máquina
+const TEMAS = ["classico", "animado", "minimal"];
 
-const DEMO = encodeURIComponent(JSON.stringify({
-  site: "Sede de exemplo",
+const demo = () => encodeURIComponent(JSON.stringify({
+  site: t("lock_preview_demo_site"),
   seat: "012",
-  team: { name: "Os Batatinhas", display_name: "UnB — Os Batatinhas" },
-  organization: { id: "unb", name: "Universidade de Brasília" },
+  team: { name: "Bits e Bytes", display_name: "Universidade Exemplo: Bits e Bytes" },
+  organization: { id: "uex", name: "Universidade Exemplo" },
   country: "BRA",
 }));
 
+const no = (tag, attrs = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...filhos);
+  return e;
+};
+
+function desenhar() {
+  document.title = `NutellaBoot 3: ${t("lock_preview_title")}`;
+  const url = (id) => `/lock/themes/${id}/index.html?lang=${currentLang()}&info=${demo()}`;
+  document.querySelector("#themes").replaceChildren(...TEMAS.map((id) =>
+    no("div", { class: "theme" },
+      no("h3", {}, t(`lock_theme_${id}`), " ", no("span", { class: "muted mono" }, id)),
+      no("iframe", { src: url(id), loading: "lazy", title: t(`lock_theme_${id}`) }),
+      no("div", { class: "foot" }, no("a", { class: "btn", href: url(id), target: "_blank", rel: "noopener" }, t("lock_preview_open"))))));
+}
+
 await init(document.querySelector("#lang"));
 montarAjuda("tela-de-bloqueio");
-
-const box = document.querySelector("#themes");
-for (const tema of TEMAS) {
-  const card = document.createElement("div");
-  card.className = "theme";
-  card.innerHTML = `
-    <h3>${tema.nome} <span class="muted mono">${tema.id}</span></h3>
-    <iframe src="/lock/themes/${tema.id}/index.html?lang=pt&info=${DEMO}" loading="lazy"></iframe>
-    <div class="foot">
-      <a class="btn" href="/lock/themes/${tema.id}/index.html?lang=pt&info=${DEMO}" target="_blank">
-        Abrir em tela cheia
-      </a>
-    </div>`;
-  box.appendChild(card);
-}
+desenhar();
+document.addEventListener("nb3:langchange", desenhar);
 </script>
 </body>
 </html>

@@ -302,7 +302,7 @@
   <tr><td>Memoria USB, celular, tethering o dispositivo USB conectado</td><td>Alguien conectó un dispositivo USB a la máquina.</td></tr>
   <tr><td>CD/DVD insertado</td><td>Alguien puso un disco en el lector.</td></tr>
   <tr><td>Más de un monitor</td><td>La máquina tiene más monitores de los que permite la sede.</td></tr>
-  <tr><td>Poco disco en el home</td><td>La home tiene menos espacio libre que el mínimo para la prueba.</td></tr>
+  <tr><td>Poco disco en la home</td><td>La home tiene menos espacio libre que el mínimo para la prueba.</td></tr>
   <tr><td>Raíz en RAM casi llena</td><td>El sistema de la máquina no tiene espacio. Reinicie la máquina fuera de la prueba.</td></tr>
   <tr><td>Identidad duplicada</td><td>Dos máquinas envían la misma identificación (el machine-id).</td></tr>
 </table>
@@ -363,7 +363,7 @@
   <li>Recargue el configureitor: los campos quedan editables.</li>
 </ol>
 <figure><img src="../fig/es/perfil.webp" alt="La sección General de la página de la imagen con el campo Perfil"><figcaption>El campo Perfil (1) y el botón Guardar (2) en la página de la imagen.</figcaption></figure>
-<p>Al volver a Oficial, los campos con candado vuelven al valor predeterminado del modelo.</p>
+<p>Al volver a Oficial, los campos con candado vuelven al valor predeterminado del modelo, o al valor que la administración definió para esta imagen.</p>
 <p>Si el campo Perfil no aparece, su invitación es Oficial. Pida el cambio a la administración de la maratón. Todo cambio de perfil queda registrado en la auditoría del servidor.</p>
 </section>
 
@@ -419,12 +419,12 @@
 <h3>Valores predeterminados y candados del formulario</h3>
 <figure><img src="../fig/es/modelo-formulario.webp" alt="El formulario del modelo con los valores predeterminados y los candados"><figcaption>Cada campo tiene el valor predeterminado y el candado <strong>Solo la administración</strong> (1).</figcaption></figure>
 <ol>
-  <li>Cambie el <strong>Valor predeterminado</strong> del campo. En las imágenes Oficiales, un campo con candado usa siempre el valor predeterminado del modelo. En los otros campos, el valor predeterminado vale hasta que la imagen guarda un valor propio. Guardar en el configureitor guarda todos los campos que la persona puede editar.</li>
+  <li>Cambie el <strong>Valor predeterminado</strong> del campo. En las imágenes Oficiales, un campo con candado usa el valor predeterminado del modelo, salvo que la administración haya definido otro valor para la imagen. En los otros campos, el valor predeterminado vale hasta que la imagen guarda un valor propio. Guardar en el configureitor guarda todos los campos que la persona puede editar.</li>
   <li>Marque <strong>Solo la administración</strong> para bloquear el campo en las imágenes Oficiales de este modelo. En las imágenes Libres, el candado no tiene efecto.</li>
   <li>Use <strong>textos</strong> para cambiar el nombre y la explicación del campo, en los tres idiomas.</li>
   <li>Haga clic en <strong>Guardar</strong>.</li>
 </ol>
-<p class="nota">En una imagen Oficial, un campo con candado usa siempre el valor predeterminado del modelo, aunque alguien lo cambie en el configureitor de esa imagen. Para cambiar todas las imágenes Oficiales, cambie el valor predeterminado aquí. Para cambiar solo una imagen, pásela a Libre.</p>
+<p class="nota">En una imagen Oficial, un campo con candado usa el valor predeterminado del modelo. Para cambiar todas las imágenes Oficiales, cambie el valor predeterminado aquí. Para cambiar solo una imagen, la administración cambia el campo en el configureitor de esa imagen; para que vuelva a seguir el modelo, guarde allí el valor predeterminado. Lo que el dueño guardó con la imagen Libre no vale cuando la imagen es Oficial.</p>
 </section>
 
 <section id="camadas">

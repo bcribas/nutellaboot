@@ -180,7 +180,7 @@ def build_default_schema() -> dict:
                     "contest. Below it the boot warns, an alert is raised, and unlocking "
                     "the room skips the machine (unlocking that machine alone still "
                     "releases it).",
-                    "Espacio libre mínimo en el home para que la máquina empiece la "
+                    "Espacio libre mínimo en la home para que la máquina empiece la "
                     "competencia. Por debajo, el arranque avisa, se levanta una alerta "
                     "y el desbloqueo de la sala omite la máquina (desbloquear solo esa "
                     "máquina todavía la libera).",
