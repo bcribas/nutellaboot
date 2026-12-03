@@ -363,7 +363,7 @@
   <li>Load the configureitor again. You can now edit the fields.</li>
 </ol>
 <figure><img src="../fig/en/perfil.webp" alt="The General section of the image page with the Profile field"><figcaption>The Profile field (1) and the Save button (2) on the image page.</figcaption></figure>
-<p>When you change the profile back to Official, the fields with a lock go back to the default value of the model.</p>
+<p>When you change the profile back to Official, the fields with a lock go back to the default value of the model, or to the value that the administration set for this image.</p>
 <p>If the Profile field does not show, your invite is Official. Ask the contest administration for the change. The audit log of the server records each profile change.</p>
 </section>
 
@@ -419,12 +419,12 @@
 <h3>Form defaults and locks</h3>
 <figure><img src="../fig/en/modelo-formulario.webp" alt="The model form with the default values and the locks"><figcaption>Each field has the default value and the <strong>Administration only</strong> lock (1).</figcaption></figure>
 <ol>
-  <li>Change the <strong>Default value</strong> of the field. In Official images, a field with a lock always uses the default of the model. In the other fields, the default applies until the image saves its own value. When a person saves the configureitor, it saves all the fields that the person can edit.</li>
+  <li>Change the <strong>Default value</strong> of the field. In Official images, a field with a lock uses the default of the model, unless the administration set a different value for the image. In the other fields, the default applies until the image saves its own value. When a person saves the configureitor, it saves all the fields that the person can edit.</li>
   <li>Select <strong>Administration only</strong> to lock the field in the Official images of this model. In Free images, the lock does not apply.</li>
   <li>Use <strong>texts</strong> to change the name and the explanation of the field, in the three languages.</li>
   <li>Click <strong>Save</strong>.</li>
 </ol>
-<p class="nota">On an Official image, a field with a lock always uses the default of the model. This is also true when a person changes the field in the configureitor of that image. To change all the Official images, change the default here. To change only one image, change it to Free.</p>
+<p class="nota">On an Official image, a field with a lock uses the default of the model. To change all the Official images, change the default here. To change only one image, the administration changes the field in the configureitor of that image. To make the image use the model again, save the default value there. A value that the owner saved when the image was Free does not apply when the image is Official.</p>
 </section>
 
 <section id="camadas">
