@@ -27,12 +27,11 @@ async def create_image(body: SiteImageCreate, p=Depends(auth.require_console)) -
     unlocked = body.unlocked
     wallpaper_locked = body.wallpaper_locked
     if p.kind != "admin":
-        # O convite decide, como na auto-criação (`routers/public.py`). O PATCH
-        # já proibia o sub-admin de mudar perfil e trava; a criação deixava
-        # escolher, e uma imagem Livre ignora todos os cadeados do modelo.
-        # Oficial (mais restrito que o convite) continua sendo escolha dele.
+        # O convite é o teto, como na auto-criação (`routers/public.py`) e no
+        # PATCH: uma imagem Livre ignora todos os cadeados do modelo, então só
+        # convite Livre a cria. Oficial (mais restrito) é sempre escolha dele.
         inv = invites.get(owners.code_of(p.owner)) or {}
-        if unlocked and not bool(inv.get("unlocked", True)):
+        if unlocked and not invites.permite_livre(owners.code_of(p.owner)):
             raise HTTPException(403, "o convite só permite imagens Oficiais")
         trava = bool(inv.get("wallpaper_locked", False))
         if "wallpaper_locked" in body.model_fields_set and wallpaper_locked != trava:
@@ -170,7 +169,9 @@ async def get_site_image(
 
 
 @router.patch("/site-images/{image}")
-async def patch_image(image: str, body: SiteImagePatch, p=Depends(auth.require_console)) -> dict:
+async def patch_image(
+    image: str, body: SiteImagePatch, request: Request, p=Depends(auth.require_console)
+) -> dict:
     _minha(p, image)
     campos = body.model_dump()
 
@@ -179,10 +180,13 @@ async def patch_image(image: str, body: SiteImagePatch, p=Depends(auth.require_c
         # modelo privado da administração e levaria as camadas dele junto
         raise HTTPException(404, "modelo não existe")
 
-    if campos.get("unlocked") is not None and p.kind != "admin":
-        # o perfil (Oficial × Livre) vem do convite: deixar o dono virar a
-        # chave sozinho anularia todos os cadeados de uma imagem de prova
-        raise HTTPException(403, "só a administração muda o perfil da imagem")
+    if campos.get("unlocked") and p.kind != "admin" and not invites.permite_livre(owners.code_of(p.owner)):
+        # O dono muda o perfil até onde o convite deixa, a mesma régua da
+        # criação: Oficial sempre (é mais restrito), Livre só com convite
+        # Livre. Até 12/2026 só a administração mudava, e a imagem criada com
+        # o Oficial que o diálogo marcava ficava presa sem o dono ter onde
+        # desfazer. O convite Oficial continua sendo o cadeado da organização.
+        raise HTTPException(403, "o convite só permite imagens Oficiais")
 
     if campos.get("build_quota") is not None and p.kind != "admin":
         # cota que o próprio dono aumenta não é cota
@@ -198,10 +202,16 @@ async def patch_image(image: str, body: SiteImagePatch, p=Depends(auth.require_c
         # por aqui — o único campo de cadeado sem portão
         raise HTTPException(403, "só a administração muda a trava do wallpaper")
 
+    antes = bool((store.get_site_image(image) or {}).get("unlocked"))
     try:
-        return store.patch_site_image(image, campos)
+        nova = store.patch_site_image(image, campos)
     except store.ImageError as e:
         raise HTTPException(400, str(e))
+    if campos.get("unlocked") is not None and bool(campos["unlocked"]) != antes:
+        # quem liberou ou travou a imagem, e quando: sem isto, saber por que
+        # uma sede ficou Livre era cruzar o log do nginx com o mtime do arquivo
+        audit.registrar(p, request, "image.profile", image, {"unlocked": bool(campos["unlocked"])})
+    return nova
 
 
 @router.delete("/site-images/{image}", status_code=204)

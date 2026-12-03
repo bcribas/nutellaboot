@@ -9,6 +9,10 @@ let schema = null;
 let values = {};
 let canEditLocked = false;
 let canEditWallpaper = true;
+// quem trava os campos com cadeado: "organization" (sede da maratona),
+// "profile" (o dono passa a imagem para Livre) ou "invite" (só a administração)
+let lockedBy = "organization";
+const AVISO = { profile: "config_locked_profile_notice", invite: "config_locked_invite_notice" };
 
 function toast(msg, isError = false) {
   const el = document.createElement("div");
@@ -27,7 +31,7 @@ function fieldWrapper(field, locked) {
   if (locked) {
     const mark = document.createElement("span");
     mark.className = "lockmark";
-    mark.textContent = t("locked_field");
+    mark.textContent = t(lockedBy === "organization" ? "locked_field" : "locked_field_profile");
     label.appendChild(mark);
   }
   div.appendChild(label);
@@ -180,6 +184,12 @@ function renderList(field, locked) {
 function renderForm() {
   const form = $("#form");
   form.innerHTML = "";
+  // Num laboratório de sub-admin, dizer só "definido pela organização" mandava
+  // procurar quem não trava nada: o aviso diz que é o perfil e onde se muda.
+  const travados = canEditLocked ? 0 : schema.fields.filter((f) => f.locked).length;
+  const aviso = $("#locknotice");
+  aviso.hidden = !(travados && AVISO[lockedBy]);
+  aviso.textContent = aviso.hidden ? "" : t(AVISO[lockedBy], { n: travados });
   for (const field of schema.fields) {
     const locked = Boolean(field.locked) && !canEditLocked;
     let el;
@@ -326,6 +336,7 @@ async function main() {
     values = data.values;
     canEditLocked = data.can_edit_locked;
     canEditWallpaper = data.can_edit_wallpaper !== false;
+    lockedBy = data.locked_by || "organization";
     $("#identid").textContent = data.image.id;
   $("#identname").textContent = data.image.fullname || "";
   document.title = `${data.image.id}${data.image.fullname ? ` · ${data.image.fullname}` : ""} — configureitor`;

@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from .. import auth
 from ..services import config as cfg
-from ..services import eventos, store
+from ..services import eventos, invites, owners, store
 from ..services import wallpaper as wp
 
 router = APIRouter(prefix="/api/v1")
@@ -32,6 +32,17 @@ async def get_config(image: str, p=Depends(auth.require_image_access())) -> dict
     # consegue trocar, sem dizer de onde veio, vira chamado de suporte
     wallpaper = achado[1] if achado else None
     can_edit_locked = p.kind == "admin" or bool(info.get("unlocked"))
+    # Quem trava os campos com cadeado, para a tela dizer a quem pedir. Na sede
+    # da maratona é a organização; na imagem de um sub-admin é o perfil
+    # Oficial, que o dono troca se o convite dele deixa. "Definido pela
+    # organização" no laboratório do próprio dono mandava procurar quem não era.
+    dono = str(info.get("owner") or "")
+    if not owners.is_owner_id(dono):
+        locked_by = "organization"
+    elif invites.permite_livre(owners.code_of(dono)):
+        locked_by = "profile"
+    else:
+        locked_by = "invite"
     return {
         "image": {
             "id": image,
@@ -43,6 +54,7 @@ async def get_config(image: str, p=Depends(auth.require_image_access())) -> dict
         "values": cfg.effective_values(image),
         "wallpaper": wallpaper,
         "can_edit_locked": can_edit_locked,
+        "locked_by": locked_by,
         # wallpaper travado: definido pela organização (no modelo ou na
         # própria sede), o dono não troca
         "can_edit_wallpaper": p.kind == "admin" or not wp.travado(image),

@@ -5,6 +5,8 @@ tomar nome reservado, não pode ver nem tocar no que é de outro, e o que é de
 outro tem que responder 404 (um 403 já entregaria que o nome existe).
 """
 
+import json
+
 import pytest
 
 from server.app import fsdb
@@ -395,8 +397,8 @@ def test_nao_aponta_a_imagem_para_modelo_privado_da_casa(client, base, ha):
 
 
 def test_nao_destrava_a_propria_imagem_oficial(client, base, ha):
-    """O perfil Oficial vem do convite. Se o dono pudesse virar a chave, todos
-    os cadeados do modelo cairiam com um PATCH."""
+    """Com convite Oficial, o perfil Oficial é da organização. Se o dono
+    pudesse virar a chave, todos os cadeados do modelo cairiam com um PATCH."""
     code = _convite(client, ha, unlocked=False)
     client.post(
         "/api/v1/site-images",
@@ -522,6 +524,48 @@ def test_convite_livre_deixa_escolher(client, base, ha):
         "/api/v1/site-images", json={"id": "oficial1", "model": "oficial", "unlocked": False}, headers=hs
     ).status_code == 201
     assert not store.get_site_image("oficial1").get("unlocked")
+
+
+def test_convite_livre_deixa_o_dono_trocar_o_perfil_depois(client, base, ha):
+    """O caso de 11/2026: o diálogo marcava Oficial, o laboratório nasceu
+    travado e só a administração conseguia desfazer. Com convite Livre, a
+    troca depois vale o mesmo que a escolha na criação, nos dois sentidos."""
+    from server.app.services import audit
+
+    code = _convite(client, ha, unlocked=True)
+    hs = _hs(code)
+    client.post("/api/v1/site-images", json={"id": "lab1", "model": "oficial"}, headers=hs)
+    assert not store.get_site_image("lab1").get("unlocked")
+    assert client.get("/api/v1/site-images/lab1/config", headers=hs).json()["locked_by"] == "profile"
+
+    r = client.patch("/api/v1/site-images/lab1", json={"unlocked": True}, headers=hs)
+    assert r.status_code == 200, r.text
+    assert store.get_site_image("lab1")["unlocked"] is True
+    assert client.get("/api/v1/site-images/lab1/config", headers=hs).json()["can_edit_locked"] is True
+
+    assert client.patch("/api/v1/site-images/lab1", json={"unlocked": False}, headers=hs).status_code == 200
+    assert store.get_site_image("lab1")["unlocked"] is False
+    # cada troca fica registrada, sem o código do convite
+    trocas = [a for a in audit.ler() if a["action"] == "image.profile" and a["target"] == "lab1"]
+    assert [a["detail"]["unlocked"] for a in trocas] == [False, True]
+    assert all(a["actor_kind"] == "subadmin" and code not in json.dumps(a) for a in trocas)
+    # salvar o resto sem mexer no perfil não vira troca
+    client.patch("/api/v1/site-images/lab1", json={"fullname": "Lab 1"}, headers=hs)
+    assert len([a for a in audit.ler() if a["action"] == "image.profile"]) == 2
+
+
+def test_convite_oficial_deixa_so_travar(client, base, ha):
+    code = _convite(client, ha, unlocked=False)
+    hs = _hs(code)
+    client.post("/api/v1/site-images", json={"id": "lab2", "model": "oficial"}, headers=hs)
+    assert client.get("/api/v1/site-images/lab2/config", headers=hs).json()["locked_by"] == "invite"
+    # pedir Oficial de uma imagem que já é Oficial não é escalada
+    assert client.patch("/api/v1/site-images/lab2", json={"unlocked": False}, headers=hs).status_code == 200
+
+
+def test_sede_da_administracao_trava_pela_organizacao(client, base, ha):
+    client.post("/api/v1/site-images", json={"id": "sede1", "model": "oficial"}, headers=ha)
+    assert client.get("/api/v1/site-images/sede1/config", headers=ha).json()["locked_by"] == "organization"
 
 
 def test_a_administracao_escolhe_o_perfil_livremente(client, base, ha):

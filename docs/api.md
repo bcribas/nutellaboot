@@ -224,7 +224,7 @@ ALLOWNETWORKCHANGE='f'
 | POST | `/api/v1/site-images/bulk` | A | TSV ou `{rows:[…]}` | `{results:[…]}`; com `?format=csv`, CSV das credenciais |
 | GET | `/api/v1/site-images?prefix=` | C, S (qualquer escopo) | — | `{images:[…]}` (o sub-admin vê só as dele). Para a chave de serviço: só as imagens do glob (a de sub-admin, só as do dono dela), como `{id, fullname, country?, machines_total}` |
 | GET | `/api/v1/site-images/{img}` | C, I, S (qualquer escopo, dentro do glob) | — | `image.json` **sem o `owner` cru** para quem não é o console dono (ver abaixo); sempre com `owner_kind`, `owner_label`, `owner_ref` |
-| PATCH | `/api/v1/site-images/{img}` | C | `{fullname?, unlocked?, model?, wallpaper_locked?, dashboard_hidden?}` | imagem atualizada |
+| PATCH | `/api/v1/site-images/{img}` | C | `{fullname?, unlocked?, model?, wallpaper_locked?, dashboard_hidden?}`. O sub-admin muda `unlocked` da própria imagem até o teto do convite: `false` sempre, `true` só com convite Livre (senão **403**); `wallpaper_locked`, `dashboard_hidden` e `build_quota` são só da administração. Toda troca de perfil entra no `audit.jsonl` (`image.profile`) | imagem atualizada |
 | DELETE | `/api/v1/site-images/{img}` | C | — | `204` (apaga também o pendrive gerado em `data/usb/` e o estado de publicação) |
 | POST | `/api/v1/site-images/{img}/token/rotate` | C | — | `{token}` |
 | GET | `/api/v1/site-images/{img}/credentials` | C | — | token, chaves e links prontos |
@@ -347,8 +347,10 @@ Notas que economizam depuração:
 | PATCH | `/api/v1/invites/{code}` | A | qualquer de `{label, note, max_images, max_models, build_quota, max_service_keys, expires_at, revoked, unlocked, wallpaper_locked, model}` | o convite atualizado. `revoked: true` fecha o console e a criação **sem destruir nada** (o dono dos objetos fica) e volta atrás com `false` |
 | DELETE | `/api/v1/invites/{code}` | A | — | **409** listando o que ficaria órfão e quantas chaves de serviço sairiam; `?force=true` apaga assim mesmo, e as chaves de serviço do sub-admin saem junto (`orphaned.service_keys`) |
 
-`unlocked` no convite escolhe o perfil da imagem que ele vai criar: **Livre**
-(o dono manda em tudo) ou **Oficial** (valem os cadeados do modelo). `model`
+`unlocked` no convite é o teto do perfil das imagens do sub-admin: com
+convite **Livre** ele cria e troca as imagens dele entre Livre (o dono manda em
+tudo) e Oficial (valem os cadeados do modelo); com convite **Oficial**, todas
+ficam Oficiais e só a administração muda. `model`
 prende o convite a um modelo só.
 
 `GET /api/v1/whoami` é o que a tela consulta ao abrir para saber o que
@@ -395,7 +397,7 @@ imagem e devolve as credenciais para repassar.
 
 | Método | Caminho | Cred. | Corpo | Resposta |
 |---|---|---|---|---|
-| GET | `/api/v1/site-images/{img}/config` | C, I | — | `{image, schema, values, wallpaper, can_edit_locked}` |
+| GET | `/api/v1/site-images/{img}/config` | C, I | — | `{image, schema, values, wallpaper, can_edit_locked, locked_by, can_edit_wallpaper}`. `locked_by` diz quem trava os campos `locked`: `organization` (sede da administração), `profile` (imagem Oficial de sub-admin cujo convite deixa o dono passar para Livre) ou `invite` (convite Oficial: só a administração muda) |
 | PUT | `/api/v1/site-images/{img}/config` | C, I, S`config:write` | `{values:{…}}` | `{ok, values}` |
 | PUT | `/api/v1/site-images/{img}/wallpaper` | C, I, S`config:write` | multipart `file` | `{md5, size, filename, content_type}` |
 | DELETE | `/api/v1/site-images/{img}/wallpaper` | C, I, S`config:write` | — | `204` |

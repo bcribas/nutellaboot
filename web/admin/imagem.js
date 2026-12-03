@@ -12,7 +12,7 @@ import { acao } from "/common/acao.js";
 import { confirmar, rotulosDeCopia } from "/common/dialogo.js";
 import { usbBlock } from "/common/usb.js";
 import {
-  A, cabecalho, caixa, campo, carregarEm, ehAdmin, esquecerRascunho, irPara, linkPara, marcarSujo,
+  A, cabecalho, caixa, campo, carregarEm, ehAdmin, esquecerRascunho, eu, irPara, linkPara, marcarSujo,
   naoEncontrado, pillPerfil, rascunho, rotuloDoDono, rotuloDoPapel, rotuloDoEstado, secao, tabela,
 } from "./comum.js";
 import { dialogoConstruir, escolherCamada, md5Copiavel, verLog } from "./camadas.js";
@@ -64,7 +64,7 @@ const desenharGeral = (corpo, img, modelos) => {
     // Livre é liberar tudo: a trava do papel de parede sai junto. A trava da
     // imagem vence o `unlocked` (é a do convite, de propósito), e sem isto
     // "liberei a sede" deixava o papel de parede preso sem explicação.
-    if (perfil.value === "free") {
+    if (admin && perfil.value === "free") {
       r.wallpaper_locked = false;
       trava.checked = false;
     }
@@ -82,6 +82,12 @@ const desenharGeral = (corpo, img, modelos) => {
     r.build_quota = cota.value === "" ? null : Number(cota.value);
     mudou();
   };
+  // O dono muda o perfil até o teto do convite (o servidor confere). Antes só
+  // a administração via este campo, e quem criou com o Oficial marcado ficava
+  // com o laboratório travado sem saber onde desfazer.
+  const convite = (eu() && eu().invite_profile) || {};
+  if (!admin && convite.unlocked) campos.push(campo(t("profile"), perfil, t("profile_owner_help")));
+  else if (!admin && !img.unlocked) campos.push(el("p", { class: "help" }, t("profile_invite_official")));
   if (admin) {
     campos.push(
       campo(t("profile"), perfil, t("profile_help")),
@@ -99,8 +105,8 @@ const desenharGeral = (corpo, img, modelos) => {
       if (!(await confirmar({ texto: t("image_edit_model_warn"), acao: t("save"), perigo: true }))) return false;
       mudancas.model = r.model;
     }
+    if ((admin || convite.unlocked) && r.perfil !== original.perfil) mudancas.unlocked = r.perfil === "free";
     if (admin) {
-      if (r.perfil !== original.perfil) mudancas.unlocked = r.perfil === "free";
       if (r.wallpaper_locked !== original.wallpaper_locked) mudancas.wallpaper_locked = r.wallpaper_locked;
       if (r.dashboard_hidden !== original.dashboard_hidden) mudancas.dashboard_hidden = r.dashboard_hidden;
       if (r.build_quota !== original.build_quota && r.build_quota !== null) mudancas.build_quota = r.build_quota;

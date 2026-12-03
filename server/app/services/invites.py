@@ -104,6 +104,12 @@ def get(code: str) -> dict | None:
     return _load().get(normalize(code))
 
 
+def permite_livre(code: str) -> bool:
+    """O convite deixa o dono ter imagem Livre? É o teto do perfil: vale na
+    criação e na troca depois (Oficial é sempre permitido, é mais restrito)."""
+    return bool((get(code) or {}).get("unlocked", True))
+
+
 def is_valid(code: str) -> tuple[bool, str]:
     """(ok, motivo). Motivo só importa quando não ok."""
     inv = get(code)

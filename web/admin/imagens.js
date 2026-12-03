@@ -2,8 +2,10 @@
 //
 // Criar imagem tinha quatro caminhos com padrões diferentes (a nova vinha
 // Oficial, a em massa sempre Oficial e sem papel de parede, a do pedido vinha
-// Livre). Agora é um diálogo para uma imagem e outro para várias, os dois com
-// Oficial marcado; o pedido de auto-atendimento usa o mesmo diálogo.
+// Livre). Agora é um diálogo para uma imagem e outro para várias; o pedido de
+// auto-atendimento usa o mesmo diálogo. A administração cria com Oficial
+// marcado (é a sede de prova); o sub-admin, com o perfil do convite: o Oficial
+// marcado para ele fazia o laboratório nascer travado sem ele perceber.
 
 import * as api from "/common/api.js";
 import { t } from "/common/i18n.js";
@@ -46,7 +48,7 @@ export const dialogoNovaImagem = async ({ modelos, pedido = null } = {}) => {
     return null;
   }
   // o sub-admin só escolhe Livre quando o convite dele é Livre (o servidor
-  // recusa o resto); Oficial vem marcado para todo mundo
+  // recusa o resto), e aí Livre vem marcado
   const podeLivre = admin || Boolean(eu() && eu().invite_profile && eu().invite_profile.unlocked);
   const campos = [
     { nome: "id", rotulo: t("image_id"), obrigatorio: true, ajuda: t("image_id_help"), valor: pedido ? sugestaoDeId(pedido.wanted_name) : "" },
@@ -58,8 +60,8 @@ export const dialogoNovaImagem = async ({ modelos, pedido = null } = {}) => {
       nome: "perfil",
       rotulo: t("profile"),
       tipo: "select",
-      valor: "official",
-      ajuda: t("profile_help"),
+      valor: admin ? "official" : "free",
+      ajuda: admin ? t("profile_help") : t("profile_owner_help_create"),
       opcoes: [
         { valor: "official", rotulo: t("profile_official") },
         { valor: "free", rotulo: t("profile_free") },

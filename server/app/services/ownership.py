@@ -232,7 +232,7 @@ def whoami(p: auth.Principal) -> dict:
         # o que o convite deixa escolher ao criar imagem (a criação recusa o
         # resto): a tela só oferece Livre quando o convite permite
         "invite_profile": {
-            "unlocked": bool(inv.get("unlocked", True)),
+            "unlocked": invites.permite_livre(owners.code_of(p.owner)),
             "wallpaper_locked": bool(inv.get("wallpaper_locked", False)),
         },
     }
