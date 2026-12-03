@@ -387,3 +387,52 @@ dialog.dlg .acoes-dlg:empty { display: none; }
 dialog.dlg input:not([type="checkbox"]):not([type="radio"]),
 dialog.dlg select,
 dialog.dlg textarea { max-width: none; }
+
+/* --- ajuda (common/ajuda.js): o "?" do cabeçalho e o painel com o manual --- */
+.ajuda-botao {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ajuda-botao:hover, .ajuda-botao[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.ajuda-painel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100vw);
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+}
+.ajuda-topo {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--line);
+}
+.ajuda-topo strong { flex: 1; }
+.ajuda-link { font-size: 13px; }
+.ajuda-fechar { background: transparent; border: 0; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.ajuda-corpo { padding: 4px 18px 24px; font-size: 14px; }
+.ajuda-corpo h2 { font-size: 17px; margin: 14px 0 8px; }
+.ajuda-corpo h3 { font-size: 15px; margin: 16px 0 6px; }
+.ajuda-corpo img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+.ajuda-corpo figure { margin: 10px 0; }
+.ajuda-corpo figcaption { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ajuda-corpo ol, .ajuda-corpo ul { padding-left: 20px; }
+.ajuda-corpo li { margin: 4px 0; }
+.ajuda-corpo code { background: var(--panel2); padding: 1px 4px; border-radius: 4px; }
+.ajuda-corpo .nota { border-left: 3px solid var(--warn); padding: 6px 10px; background: var(--panel2); }

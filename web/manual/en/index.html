@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NutellaBoot 3 manual</title>
+<link rel="icon" href="/common/favicon.png">
+<link rel="stylesheet" href="../manual.css">
+</head>
+<body>
+<header class="mtopo">
+  <a class="marca" href="/">NutellaBoot 3</a>
+  <span class="msub">Manual</span>
+  <span class="espaco"></span>
+  <nav class="idiomas"><a href="../pt/">PT</a><a class="on" href="../en/">EN</a><a href="../es/">ES</a></nav>
+</header>
+<div class="mcorpo">
+<nav class="indice" aria-label="Contents">
+  <ol>
+    <li><a href="#inicio">Overview</a></li>
+    <li><a href="#entrar">Sign in</a></li>
+    <li><a href="#criar">Create an image with a code</a></li>
+    <li>Site coordination
+      <ol>
+        <li><a href="#configureitor">Configure the image</a></li>
+        <li><a href="#pendrive">Boot USB drive</a></li>
+        <li><a href="#hotconfig">Manage the machines</a></li>
+        <li><a href="#precontest">Prepare the contest</a></li>
+        <li><a href="#detalhe-maquina">Machine detail</a></li>
+        <li><a href="#times">Teams and logos</a></li>
+        <li><a href="#sala">The room in one chart</a></li>
+        <li><a href="#alertas">Alerts</a></li>
+      </ol>
+    </li>
+    <li>Your own lab
+      <ol>
+        <li><a href="#console">The console</a></li>
+        <li><a href="#imagens">Images</a></li>
+        <li><a href="#perfil">Free and Official profiles</a></li>
+        <li><a href="#imagem">Image page</a></li>
+        <li><a href="#modelos">Models</a></li>
+        <li><a href="#modelo">Model page</a></li>
+        <li><a href="#camadas">Layers</a></li>
+        <li><a href="#chaves">Service keys</a></li>
+        <li><a href="#frota">Fleet</a></li>
+        <li><a href="#telao">Big screen</a></li>
+      </ol>
+    </li>
+    <li>Administration
+      <ol>
+        <li><a href="#pessoas">People and invites</a></li>
+        <li><a href="#sistema">System</a></li>
+      </ol>
+    </li>
+    <li><a href="#tela-de-bloqueio">Lock screen themes</a></li>
+    <li><a href="#problemas">Common problems</a></li>
+  </ol>
+</nav>
+<main>
+<h1>NutellaBoot 3 manual</h1>
+
+<section id="inicio">
+<h2>Overview</h2>
+<p>NutellaBoot 3 delivers Maratona Linux to the machines in a room. Each machine starts from a USB drive and downloads the system from this server. Then the machine applies the room settings and sends telemetry (memory, disk, editors in use, alerts). On the web screens, you configure the room, monitor the machines and prepare the contest.</p>
+<h3>The words in this manual</h3>
+<table>
+  <tr><th>Word</th><th>What it is</th></tr>
+  <tr><td>Image</td><td>A room or a site: the machines that start with the same USB drive and the same settings. Each image has an identifier, for example <code>26brsp01</code> or <code>lab-exemplo</code>.</td></tr>
+  <tr><td>Model</td><td>The system that the image uses (the layers) and the settings form, with the default values and the locks.</td></tr>
+  <tr><td>Layer</td><td>A system file (squashfs) that the machine downloads: the base, the telemetry and extra packages.</td></tr>
+  <tr><td>Profile</td><td><strong>Official</strong>: the fields with a lock in the model are locked. <strong>Free</strong>: the person who manages the image can edit all the fields. See <a href="#perfil">Free and Official profiles</a>.</td></tr>
+  <tr><td>Boot USB drive</td><td>The USB drive that makes the machine start from the network. One USB drive serves all the machines in the room.</td></tr>
+</table>
+<h3>Who uses what</h3>
+<table>
+  <tr><th>Role</th><th>Credential</th><th>Screens</th></tr>
+  <tr><td>Site coordination</td><td>The site link, with the token <code>nb3i_…</code></td><td>Configure the image and Manage the machines</td></tr>
+  <tr><td>Lab owner (sub-administration)</td><td>Invite code <code>NB3-XXXX-XXXX-XXXX</code></td><td>The <code>/admin/</code> console, with only the images of the owner, the Fleet and the Big screen</td></tr>
+  <tr><td>Contest administration</td><td>Administration key <code>nb3a_…</code></td><td>All the screens, also People and System</td></tr>
+  <tr><td>Judge (MOJ) and shared big screen</td><td>Service key <code>nb3s_…</code></td><td>The API and the big screen link</td></tr>
+</table>
+<h3>The help button</h3>
+<p>Each screen has a <strong>?</strong> button at the top, next to the language. It opens a panel at the side with the part of this manual about the current screen. The <strong>Open in the manual</strong> link opens the full manual.</p>
+<figure><img src="../fig/en/ajuda.webp" alt="The management screen with the help panel open on the right"><figcaption>The help button (1) and the panel with the manual text.</figcaption></figure>
+</section>
+
+<section id="entrar">
+<h2>Sign in</h2>
+<p>The home page of the server has one box for each role.</p>
+<figure><img src="../fig/en/inicio.webp" alt="The home page with the boxes for site coordination, image creation and administration"><figcaption>The home page.</figcaption></figure>
+<ol>
+  <li><strong>I'm a site coordinator (1).</strong> Type the identifier and the token of the image. When the two are correct, the <strong>Configure the image</strong> and <strong>Manage the machines</strong> buttons become available. You can also open the link that you got from the administration. The link already contains the identifier and the token.</li>
+  <li><strong>I want my own image (2).</strong> This opens the image creation with an invite code. See <a href="#criar">Create an image with a code</a>.</li>
+  <li><strong>I'm an administrator (3).</strong> Type the administration key or your invite code. Then click <strong>Enter administration</strong>. The session stays valid for 30 days after the last use. The page does not keep the key.</li>
+</ol>
+<p>The <code>/admin/</code> screen asks for the same key when there is no session:</p>
+<figure><img src="../fig/en/entrar.webp" alt="The sign-in form of the console"><figcaption>Type the key or the code (1) and click Enter (2).</figcaption></figure>
+<p class="nota">The token, the invite code and the keys are passwords. Do not put them in public places. A person with the site link can change the settings and send commands to the machines.</p>
+</section>
+
+<section id="criar">
+<h2>Create an image with an invite code</h2>
+<p>With an invite code, you can create the image for your lab. You do not have to wait for the administration. Open <code>/criar/</code> or click <strong>Create my image</strong> on the home page.</p>
+<figure><img src="../fig/en/criar.webp" alt="The image creation screen"><figcaption>Image creation with a code.</figcaption></figure>
+<ol>
+  <li>On the <strong>I have an invite code (1)</strong> tab, type the code.</li>
+  <li>If you already have an image, click <strong>Go to my console (2)</strong> to manage your images.</li>
+  <li>To create a new image, type the identifier (3). Use lowercase letters, digits, dots and hyphens. Names that start with a digit are for the contest administration.</li>
+  <li>Select the model in the Base template field (4). Then click <strong>Create image (5)</strong>.</li>
+  <li>Keep the data that the screen shows: the token, the keys and the two links. You can also find this data later in the console, in the <strong>Access</strong> section of the <a href="#imagem">image page</a>.</li>
+  <li>Prepare the <a href="#pendrive">boot USB drive</a>. Then adjust the <a href="#configureitor">settings</a>.</li>
+</ol>
+<p>The new image gets the profile of your invite: Free, if the invite is Free. See <a href="#perfil">Free and Official profiles</a>.</p>
+<p>If you do not have a code, use the <strong>I don't have a code</strong> tab. Write the name that you want, your contact and the purpose. The administration gets the request and replies to your contact.</p>
+</section>
+
+<section id="configureitor">
+<h2>Configure the image</h2>
+<p>The <strong>Configure the image</strong> screen (the configureitor) changes the settings for all the machines of the image. Each machine applies the changes at its <strong>next boot</strong>.</p>
+<figure><img src="../fig/en/configureitor-topo.webp" alt="The configureitor with the wallpaper and the form"><figcaption>The link to the machine management (1), the wallpaper (2) and the form (3).</figcaption></figure>
+<h3>Change the settings</h3>
+<ol>
+  <li>Open the site settings link, or click <strong>Configure the image</strong> on the management screen.</li>
+  <li>Change the fields. Each field has a short explanation below its name.</li>
+  <li>Click <strong>Save</strong> at the end of the form.</li>
+  <li>If the change must apply now, restart the machines that are already on.</li>
+</ol>
+<p>The fields that people use most:</p>
+<table>
+  <tr><th>Field</th><th>What it does</th></tr>
+  <tr><td>Automatic login</td><td>Opens the session of the <code>icpc</code> user directly at boot.</td></tr>
+  <tr><td>Clean home on every boot</td><td>Deletes the files of the <code>icpc</code> user each time that the machine starts.</td></tr>
+  <tr><td>Time zone, Keyboard layouts, Screen language</td><td>The clock and the keyboard of the machines.</td></tr>
+  <tr><td>Minimum RAM, Minimum free home</td><td>A machine with less memory or less free space in the home shows a warning at boot.</td></tr>
+  <tr><td>Disable the firewall, Firewall allowlist</td><td>What the machines can access on the network during the contest.</td></tr>
+  <tr><td>Allow USB drives, Allow virtual machine, Allow network changes</td><td>What the team can do on the machine.</td></tr>
+  <tr><td>Allowed monitors</td><td>More monitors than this number cause an alert.</td></tr>
+  <tr><td>Lock screen theme</td><td>The appearance of the screen that covers a locked machine. See <a href="#tela-de-bloqueio">the themes</a>.</td></tr>
+  <tr><td>Seed the image (P2P), Seeder limit</td><td>Machines that downloaded the system a short time before serve it to the other machines. See <a href="#semeadores">Seeders</a>.</td></tr>
+</table>
+<h3 id="campos-travados">Locked fields</h3>
+<p>A locked field shows in gray, with a yellow label. You cannot change it. The label tells who locked the field:</p>
+<figure><img src="../fig/en/configureitor.webp" alt="Fields locked by the Official profile, with the warning at the top of the form"><figcaption>The Official profile warning (1) and the label of a locked field (2).</figcaption></figure>
+<ul>
+  <li><strong>Set by the contest organization:</strong> the site belongs to the contest, and the organization sets these fields. Ask the administration for the change.</li>
+  <li><strong>Locked by the Official profile:</strong> the image belongs to a lab and has the Official profile. The warning at the top of the form tells how many fields are locked and what to do. The person who manages the image can change the profile to Free in the console. See <a href="#perfil">Free and Official profiles</a>.</li>
+</ul>
+<h3 id="papel-de-parede">Wallpaper</h3>
+<ol>
+  <li>Click <strong>Choose file</strong>. Then select a PNG or JPEG file.</li>
+  <li>Click <strong>Upload</strong>. The server keeps the file.</li>
+  <li>To go back to the default wallpaper, click <strong>Remove</strong>.</li>
+</ol>
+<p>If the buttons are gray, the organization set the wallpaper. Only the administration can change it.</p>
+<h3 id="semeadores">Seeders</h3>
+<p>When <strong>Seed the image (P2P)</strong> is on, the first machines that download the system stop at boot, on the SEEDING screen. These machines serve the system to the other machines. This decreases the load on the site network when the full room starts at the same time. The seeder limit sets how many machines do this at the same time.</p>
+<p>The <strong>Seeders</strong> box shows the machines that seed now. To release a machine, click the <strong>×</strong> on its row. The machine completes the boot in one minute or less. On the machine, you can also push ENTER on the SEEDING screen to do the same thing.</p>
+</section>
+
+<section id="pendrive">
+<h2>Boot USB drive</h2>
+<p>The machines start from a USB drive. Write the USB drive one time. The same USB drive serves all the machines in the room, and each machine releases it early in the boot.</p>
+<figure><img src="../fig/en/pendrive.webp" alt="The boot USB drive block with the download options"><figcaption>The USB drive block, in the configureitor and on the image page.</figcaption></figure>
+<h3>Method 1: generic image and the room file</h3>
+<ol>
+  <li>Click <strong>Download</strong> on the <strong>USB drive image</strong> row. This image is the same for all the sites.</li>
+  <li>Click <strong>Download</strong> on the <code>nutellaboot.conf</code> row. This file contains the identifier and the key of your room.</li>
+  <li>Write the image to the USB drive. On Linux:
+    <pre>zcat FILE.img.gz | sudo dd of=/dev/sdX bs=4M status=progress oflag=sync</pre>
+    Replace <code>/dev/sdX</code> with the USB drive. Make sure that the name is correct before you start: <code>dd</code> erases the disk that you give.</li>
+  <li>Copy <code>nutellaboot.conf</code> to the USB drive. The partition is FAT, and all computers can open it.</li>
+</ol>
+<h3>Method 2: ready-made image</h3>
+<p>On the <strong>ready-made image</strong> row, click <strong>Generate</strong>. Wait until the image is ready, then click <strong>Download</strong>. Write it as in method 1. You do not have to copy a file, but this USB drive works only in this room.</p>
+<p>If <strong>Out of date</strong> shows, the boot key, the boot system or the server address changed. Click <strong>Generate again</strong> and write the USB drive again.</p>
+<h3>Installer USB drive</h3>
+<p>The <strong>installer USB drive</strong> installs the boot on the disk of the machine. Then the machine can start without a USB drive. The menu starts on the normal boot. The installation starts only if a person selects it and types YES.</p>
+<p class="nota">An installation on the whole disk erases the disk of the machine.</p>
+<p>The <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> page on the wiki gives the disk space that the machine needs. The machine needs 30 GB free on one partition at the first boot. It needs 10 GB free in the home at the start of the contest.</p>
+</section>
+
+<section id="hotconfig">
+<h2>Manage the machines</h2>
+<p>The <strong>Manage the machines</strong> screen (the hotconfig) shows the machines of the site live and sends commands to them. Open the site management link, or click <strong>Manage the machines</strong> in the configureitor.</p>
+<figure><img src="../fig/en/hotconfig.webp" alt="The management screen with the alert strip, the filters, the commands and the machine cards"><figcaption>The views (1), the alert strip (2), the filters (3), the commands (4), a machine with low disk space (5) and a locked machine (6).</figcaption></figure>
+<h3>The top of the screen</h3>
+<ul>
+  <li>The number of online machines and the total. The green dot shows that the screen gets the changes live.</li>
+  <li>The views (1): <strong>Machines</strong>, <a href="#times">Teams</a>, <a href="#sala">Room</a> and <a href="#alertas">Alerts</a>.</li>
+  <li><strong>Report</strong> opens a report of the period in a new tab.</li>
+  <li><strong>Enable sound</strong> plays a sound when a new alert comes. Enable it on the coordination computer during the contest.</li>
+</ul>
+<p>The red strip (2) shows the open alerts of all the machines. <strong>Dismiss</strong> closes an alert after a person checks the machine.</p>
+<h3>The cards</h3>
+<p>Each card is one machine: the seat and the team, the MAC, the memory, the load, the firewall and the space in the home. The color of the left border shows the state:</p>
+<table>
+  <tr><th>Color</th><th>State</th></tr>
+  <tr><td>Green</td><td>Online, no problem.</td></tr>
+  <tr><td>Yellow</td><td>No contact for a short time (less than 10 minutes).</td></tr>
+  <tr><td>Gray</td><td>Offline.</td></tr>
+  <tr><td>Red</td><td>The machine reported a resource problem.</td></tr>
+</table>
+<p>The lock 🔒 shows that the screen of the machine is locked (6). The 🔌 icon and the red outline show an open alert, for example a connected USB drive. A red home value (5) shows that the free space is below the minimum for the contest.</p>
+<h3>Select machines and send commands</h3>
+<ol>
+  <li>Use the filters (3) to see only part of the room. The filters are <strong>Powered on</strong>, <strong>All</strong>, <strong>With a device</strong>, <strong>Locked</strong>, <strong>Alerting</strong>, <strong>No team</strong> and <strong>Offline</strong>. The search finds the MAC, the team or the seat.</li>
+  <li>Click a card to select it. Or click <strong>Select all</strong> to select the machines that the filter shows.</li>
+  <li>Click the command (4). The screen asks for a confirmation.</li>
+</ol>
+<p class="nota">The selection stays when you change the filter. Before you select a different group, click <strong>Clear selection</strong>. If you do not, the command also goes to the machines that are not on the screen now.</p>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td>Lock screen / Unlock screen</td><td>Locks or unlocks the screen of the machines. See <a href="#precontest">Prepare the contest</a>.</td></tr>
+  <tr><td>Clean home</td><td>Deletes the files of the team.</td></tr>
+  <tr><td>Enable firewall / Disable firewall</td><td>Enables or disables the firewall. If the model locks the firewall, the opposite button is gray.</td></tr>
+  <tr><td>Reset editor counters</td><td>Starts the time count of each editor again from zero.</td></tr>
+  <tr><td>Pre-contest</td><td>Prepares the machines for the contest: it cleans the home, locks the screen, resets the editor counters and enables the firewall.</td></tr>
+  <tr><td>Reboot / Power off</td><td>Restarts or stops the machines.</td></tr>
+</table>
+<p>Below the commands, the screen shows the progress of each command. It shows how many machines confirmed the command, how many did not reply in time and how many are still pending.</p>
+<p>Double-click a card to open the <a href="#detalhe-maquina">machine detail</a>.</p>
+</section>
+
+<section id="precontest">
+<h2>Prepare the contest</h2>
+<h3>Before the contest</h3>
+<ol>
+  <li>Start all the machines in the room on the day before the contest. Make sure that all the machines show on the management screen. Make sure that no machine has a red home value.</li>
+  <li>In the <strong>Teams</strong> view, make sure that each machine has the correct team. See <a href="#times">Teams and logos</a>.</li>
+  <li>On the day of the contest, click <strong>Select all</strong>. Then click <strong>Pre-contest</strong>.</li>
+  <li>Type the number of machines to confirm. Then click <strong>Confirm</strong>.</li>
+</ol>
+<figure><img src="../fig/en/precontest.webp" alt="The Pre-contest confirmation asks for the number of machines"><figcaption>Pre-contest deletes the work of the teams. The screen asks for the number of machines as a confirmation.</figcaption></figure>
+<h3>At the start of the contest</h3>
+<ol>
+  <li>Click <strong>Select all</strong>.</li>
+  <li>Click <strong>Unlock screen</strong>. Then confirm.</li>
+  <li>The screen can tell you that some machines stay locked because of low disk space in the home. If it does, check these machines.</li>
+</ol>
+<p>The room unlock does not unlock a machine that has less free home space than the site minimum (usually 10 GB). If it did, the team could have no free space during the contest. For this machine, you can:</p>
+<ul>
+  <li>clean its home (<strong>Clean home</strong>) and wait until the machine sends the new free space; or</li>
+  <li>move the team to a different machine; or</li>
+  <li>if you know that the machine can start the contest like this, open its detail. Then click <strong>Unlock screen</strong>. The unlock of one machine does not check the disk.</li>
+</ul>
+</section>
+
+<section id="detalhe-maquina">
+<h2>Machine detail</h2>
+<p>Double-click a card to open the detail.</p>
+<figure><img src="../fig/en/detalhe-maquina.webp" alt="The machine detail with the memory and load charts"><figcaption>The detail opens on the charts of the last 2 hours.</figcaption></figure>
+<table>
+  <tr><th>Tab</th><th>What it shows</th></tr>
+  <tr><td>Charts</td><td>Memory, home space, load and swap in the period that you select (30 min to 24 h).</td></tr>
+  <tr><td>Current state</td><td>The last full telemetry that the machine sent.</td></tr>
+  <tr><td>Logs</td><td>The system log of the machine. <strong>Download</strong> saves the file.</td></tr>
+  <tr><td>Team</td><td>The team of this machine: bind, change or unbind. See <a href="#times">Teams</a>.</td></tr>
+  <tr><td>Alerts</td><td>The alerts of the machine and the button that dismisses all of them.</td></tr>
+  <tr><td>Orders</td><td>The commands that the machine did and the result of each command.</td></tr>
+</table>
+<p>The <strong>Lock screen</strong> or <strong>Unlock screen</strong> button at the bottom of the detail acts only on this machine. It does not ask for a confirmation. An unlock from here also works when the home has low disk space.</p>
+</section>
+
+<section id="times">
+<h2>Teams and logos</h2>
+<p>The <strong>Teams</strong> view has the list of the teams that the site expects, and the binding of each team to a machine. The team name and the organization logo show on the lock screen of the team machine.</p>
+<figure><img src="../fig/en/times.webp" alt="The Teams view with the team list and the bindings"><figcaption>The team list on the left. The machines without a team and the teams without a machine on the right.</figcaption></figure>
+<h3>Load the list</h3>
+<ol>
+  <li>Open <strong>Import a list</strong>.</li>
+  <li>Paste the list, or select a CSV, TSV or JSON file. The CSV columns are: <code>user_id, name, display_name, org_id, org_name, country, seat</code>. The header is optional.</li>
+  <li>Check the preview: how many teams are new, how many to update and how many have no <code>user_id</code>.</li>
+  <li>Click <strong>Merge</strong> to add and update teams. Or click <strong>Replace all</strong> to replace the full list. The server does not delete the teams that already have a machine.</li>
+</ol>
+<p>The judge (MOJ) can also send the list through the API. To add one team, use <strong>Add a team</strong>.</p>
+<h3>Bind a team to a machine</h3>
+<ol>
+  <li>In the <strong>Bindings</strong> column, click the machine without a team. Or open the machine detail on the <strong>Team</strong> tab.</li>
+  <li>Search for the team. Then select it in the list. If you want, type the seat.</li>
+  <li>Click <strong>Bind team</strong>. If the team is already on a different machine, the screen asks if it must move the team.</li>
+</ol>
+<h3>Logos</h3>
+<p>In <strong>Organization logos</strong>, select an SVG or PNG file (2 MB maximum) for each organization. The logo shows on the lock screen of the teams of that organization.</p>
+</section>
+
+<section id="sala">
+<h2>The room in one chart</h2>
+<p>The <strong>Room</strong> view compares all the machines in the period: which machines used the most memory, swap, load, pressure or disk. Use it to find a machine with a problem during the contest.</p>
+<figure><img src="../fig/en/sala.webp" alt="The Room view with the machine ranking"><figcaption>The memory ranking of the last 2 hours.</figcaption></figure>
+<ol>
+  <li>Select the period and the measurement.</li>
+  <li>Select <strong>ranking</strong> or <strong>thumbnails</strong>. The ranking is a table from the highest peak to the lowest. The thumbnails show one small chart for each machine, on the same scale.</li>
+  <li>Click a machine to open its detail.</li>
+</ol>
+</section>
+
+<section id="alertas">
+<h2>Alerts</h2>
+<p>The machines send an alert when something does not obey the contest rules. The alert shows in the red strip of the management screen, plays the sound (if the sound is on) and stays in the history.</p>
+<table>
+  <tr><th>Alert</th><th>What occurred</th></tr>
+  <tr><td>USB drive, phone, USB tethering or USB device connected</td><td>A person connected a USB device to the machine.</td></tr>
+  <tr><td>CD/DVD inserted</td><td>A person put a disc in the drive.</td></tr>
+  <tr><td>More than one monitor</td><td>The machine has more monitors than the site allows.</td></tr>
+  <tr><td>Low disk in home</td><td>The home has less free space than the minimum for the contest.</td></tr>
+  <tr><td>RAM root almost full</td><td>The system of the machine has no free space. Restart the machine outside the contest time.</td></tr>
+  <tr><td>Duplicate identity</td><td>Two machines send the same identification (the machine-id).</td></tr>
+</table>
+<figure><img src="../fig/en/alertas.webp" alt="The alert history of the site"><figcaption>The alert history of the site.</figcaption></figure>
+<p>To close an alert, check the machine. Then click <strong>Dismiss</strong> in the strip, or use the <strong>Alerts</strong> tab of the machine detail. The <strong>Alerts</strong> view shows the history, with the person who dismissed each alert. <strong>Download CSV</strong> saves the history.</p>
+</section>
+
+<section id="console">
+<h2>The console</h2>
+<p>In the console (<code>/admin/</code>), you create and manage the images, the models, the layers and the keys. A lab owner signs in with the invite code and sees only the items of the owner. The administration signs in with the administration key and sees all the items.</p>
+<figure><img src="../fig/en/console-sub.webp" alt="The console of a lab owner on the Images tab"><figcaption>The tabs (1), the invite quota (2), the New image button (3) and an image in the list (4).</figcaption></figure>
+<ul>
+  <li><strong>Images</strong>: your rooms. See <a href="#imagens">Images</a>.</li>
+  <li><strong>Models</strong>: the system and the form of the images. See <a href="#modelos">Models</a>.</li>
+  <li><strong>Layers</strong>: build extra packages. See <a href="#camadas">Layers</a>.</li>
+  <li><strong>Keys</strong>: keys for the judge and for the big screen. See <a href="#chaves">Service keys</a>.</li>
+  <li><strong>People</strong> and <strong>System</strong> show only for the administration.</li>
+</ul>
+<p>The quota line (2) tells how many models, images, layer builds and keys your invite still allows. At the top, <strong>Fleet</strong> opens the <a href="#frota">view of all your rooms</a>, and <strong>Dashboard</strong> opens the <a href="#telao">big screen</a>.</p>
+</section>
+
+<section id="imagens">
+<h2>Images</h2>
+<p>The <strong>Images</strong> tab shows the list of images. Click a row to open the <a href="#imagem">image page</a>. To find an image, use the search and the profile filter.</p>
+<h3>Create an image</h3>
+<ol>
+  <li>Click <strong>New image</strong>.</li>
+  <li>Type the identifier and the name.</li>
+  <li>Select the model. The list shows only the models that already have layers.</li>
+  <li>Select the <strong>Profile</strong> (1). For a lab owner, the profile of the invite is already selected. See <a href="#perfil">Free and Official profiles</a>.</li>
+  <li>If you want, select a wallpaper.</li>
+  <li>Click <strong>Create</strong>. The console opens the image page on the <strong>Access</strong> section, with the links for the site.</li>
+</ol>
+<figure><img src="../fig/en/nova-imagem.webp" alt="The New image dialog with the Profile field"><figcaption>The New image dialog and the Profile field (1).</figcaption></figure>
+<p>The administration also has <strong>Bulk creation</strong>: one image on each line, in the format <code>identifier⇥name⇥template</code>. At the end, <strong>Download credentials (CSV)</strong> saves the links and the keys of all the images.</p>
+</section>
+
+<section id="perfil">
+<h2>Free and Official profiles</h2>
+<p>The profile controls who can change the fields with a lock in the model. These fields are: minimum RAM, firewall, USB drives, virtual machine, network, browser home page, monitors, automatic login, language, minimum free home and the passwords.</p>
+<table>
+  <tr><th>Profile</th><th>Fields with a lock</th><th>Use</th></tr>
+  <tr><td>Official</td><td>Locked in the configureitor, also for the owner of the image.</td><td>Contest sites: the contest rules apply, and nobody can change them by mistake.</td></tr>
+  <tr><td>Free</td><td>The owner of the image can edit all of them.</td><td>Labs, classes and practice sessions.</td></tr>
+</table>
+<h3>Who selects and who changes the profile</h3>
+<ul>
+  <li>You select the profile when you create the image.</li>
+  <li>A <strong>lab owner with a Free invite</strong> can change the profile at any time. The profile is in the <strong>General</strong> section of the image page.</li>
+  <li>With an <strong>Official invite</strong>, all the images of the owner are Official. Only the contest administration can change the profile.</li>
+  <li>The <strong>administration</strong> can change the profile of all the images.</li>
+</ul>
+<h3>Unlock the fields of an Official image</h3>
+<ol>
+  <li>In the console, open the <strong>Images</strong> tab. Then click the image.</li>
+  <li>In the <strong>General</strong> section, change the <strong>Profile</strong> to <strong>Free</strong> (1).</li>
+  <li>Click <strong>Save</strong> (2).</li>
+  <li>Load the configureitor again. You can now edit the fields.</li>
+</ol>
+<figure><img src="../fig/en/perfil.webp" alt="The General section of the image page with the Profile field"><figcaption>The Profile field (1) and the Save button (2) on the image page.</figcaption></figure>
+<p>When you change the profile back to Official, the fields with a lock go back to the default value of the model.</p>
+<p>If the Profile field does not show, your invite is Official. Ask the contest administration for the change. The audit log of the server records each profile change.</p>
+</section>
+
+<section id="imagem">
+<h2>Image page</h2>
+<p>All the tasks for an image are on its page. The buttons at the top (1) open the machine management and the settings in a new tab.</p>
+<figure><img src="../fig/en/imagem.webp" alt="The top of an image page"><figcaption>The buttons for the site (1) and the General section (2).</figcaption></figure>
+<table>
+  <tr><th>Section</th><th>Contents</th></tr>
+  <tr><td>General</td><td>The name, the model and the profile. The administration also sees the wallpaper lock, the dashboard and the build quota.</td></tr>
+  <tr><td>Wallpaper</td><td>The wallpaper of this image, or the wallpaper from the model.</td></tr>
+  <tr><td>Access</td><td>The links for the site and the credentials.</td></tr>
+  <tr><td>Boot USB drive</td><td>The same block as in the configureitor. See <a href="#pendrive">Boot USB drive</a>.</td></tr>
+  <tr><td>Layers</td><td>The layers that the machine downloads: the layers of the model and the layers of this image only. See <a href="#camadas">Layers</a>.</td></tr>
+  <tr><td>Webhooks</td><td>Administration only: HTTP messages to other systems when an event occurs at the site.</td></tr>
+  <tr><td>Delete the image</td><td>Deletes the image. To confirm, type the identifier.</td></tr>
+</table>
+<h3>Access: links and credentials</h3>
+<figure><img src="../fig/en/acesso.webp" alt="The Access section with the site links and the credentials"><figcaption>The links for the site and the three credentials.</figcaption></figure>
+<ul>
+  <li><strong>Settings link</strong> and <strong>Management link</strong>: give the two links to the site coordination. Use <strong>Show</strong> and <strong>Copy</strong>.</li>
+  <li><strong>Token</strong>: it is in the two links. <strong>Replace</strong> stops the old links. Send the new links to the site coordination.</li>
+  <li><strong>Boot key</strong>: it is on the USB drive. If you replace it, you must write the USB drives again.</li>
+  <li><strong>Machine key</strong>: the machines get it at boot and use it to send telemetry. Replace it only if the key is not secret now. During the grace period (12 h or 48 h), the old key continues to work. Thus, the machines that are on continue to send telemetry.</li>
+</ul>
+</section>
+
+<section id="modelos">
+<h2>Models</h2>
+<p>The model is the system of the image (the layers) and the form (the defaults and the locks). Many images can use the same model. A lab owner can use the public models of the administration, for example the contest model. A lab owner can also create new models, up to the invite quota.</p>
+<figure><img src="../fig/en/modelos.webp" alt="The page of a model with the General section and the layers"><figcaption>The page of a model: General (1) and Layers (2).</figcaption></figure>
+<h3>Create a model</h3>
+<ol>
+  <li>On the <strong>Models</strong> tab, click <strong>New model</strong>.</li>
+  <li>Type the name and the description.</li>
+  <li>In <strong>Start from</strong>, select a model to copy its layers and its form, or select <strong>(from scratch)</strong>.</li>
+  <li>Click <strong>Create</strong>.</li>
+</ol>
+<p>A public model of a different owner opens as read-only. To get your own copy, use <strong>Duplicate</strong>.</p>
+</section>
+
+<section id="modelo">
+<h2>Model page</h2>
+<table>
+  <tr><th>Section</th><th>Contents</th></tr>
+  <tr><td>General</td><td>The description and the wallpaper lock. The administration also selects if the model is public, and selects the boot kernel.</td></tr>
+  <tr><td>Layers</td><td>The order of the layers. Use ↑ and ↓ to change the order. Use <strong>Attach layer</strong> and <strong>Build layer</strong> to add layers.</td></tr>
+  <tr><td>Wallpaper</td><td>The wallpaper of all the images of the model that do not have their own wallpaper.</td></tr>
+  <tr><td>Site form</td><td>The default value of each field and its lock.</td></tr>
+  <tr><td>Images of this model</td><td>The images that use the model.</td></tr>
+  <tr><td>Delete the model</td><td>This works only when no image uses the model.</td></tr>
+</table>
+<h3>Form defaults and locks</h3>
+<figure><img src="../fig/en/modelo-formulario.webp" alt="The model form with the default values and the locks"><figcaption>Each field has the default value and the <strong>Administration only</strong> lock (1).</figcaption></figure>
+<ol>
+  <li>Change the <strong>Default value</strong> of the field. In Official images, a field with a lock always uses the default of the model. In the other fields, the default applies until the image saves its own value. When a person saves the configureitor, it saves all the fields that the person can edit.</li>
+  <li>Select <strong>Administration only</strong> to lock the field in the Official images of this model. In Free images, the lock does not apply.</li>
+  <li>Use <strong>texts</strong> to change the name and the explanation of the field, in the three languages.</li>
+  <li>Click <strong>Save</strong>.</li>
+</ol>
+</section>
+
+<section id="camadas">
+<h2>Layers</h2>
+<p>An extra layer adds more packages to the system, for example an editor or a programming language that the model does not have.</p>
+<ol>
+  <li>Click <strong>Build layer</strong> on the <strong>Layers</strong> tab, on the model page or on the image page.</li>
+  <li>Type a name and the packages. Use a space or a comma between the packages.</li>
+  <li>Select where to attach the layer when it is ready: the full model or only some images.</li>
+  <li>Click <strong>Build</strong>. The build goes into the queue. <strong>Log</strong> shows the progress.</li>
+  <li>When the build is ready, the server attaches the layer. If you did not select where, click <strong>Attach</strong> in the build list.</li>
+</ol>
+<p>The machines download the new layer at the next boot. Each invite has a build quota.</p>
+</section>
+
+<section id="chaves">
+<h2>Service keys</h2>
+<p>A service key is the credential of a different system, for example the judge (MOJ), or of the big screen. It gives access only to the items that you select, and only to the images that you select.</p>
+<figure><img src="../fig/en/chaves.webp" alt="The list of service keys"><figcaption>The list of service keys.</figcaption></figure>
+<h3>Create a key for the judge</h3>
+<ol>
+  <li>On the <strong>Keys</strong> tab, click <strong>New service key</strong>.</li>
+  <li>Type a name. Then select the scopes. The available scopes are: read the machines, send commands, dismiss alerts, bind teams, read and write the team list, write the settings, webhooks and read the fleet.</li>
+  <li>In <strong>Images (globs)</strong>, write the images that the key can access, for example <code>26br*</code>.</li>
+  <li>Click <strong>Create</strong>. Then copy the key. The key shows only one time.</li>
+</ol>
+<h3>Share the big screen</h3>
+<p><strong>Share dashboard</strong> makes a link to the <a href="#telao">big screen</a> that opens without a session, for a TV or for a different person. The link can follow your fleet selection or a fixed list of images. The link shows only one time.</p>
+<p><strong>Replace</strong> makes a new key with the same access and stops the old key. <strong>Revoke</strong> deletes the key.</p>
+</section>
+
+<section id="frota">
+<h2>Fleet</h2>
+<p>The <strong>Fleet</strong> screen (<code>/laboratorios/</code>) shows all your sites in a table and sends commands to many sites at the same time.</p>
+<figure><img src="../fig/en/frota.webp" alt="The Fleet screen with the site table"><figcaption>The filters (1), the selection of the sites that show (2) and the table (3).</figcaption></figure>
+<ul>
+  <li>The filters (1) show the sites with alerts, with locked machines or with offline machines. <strong>Last days</strong> changes the time window for active and new machines.</li>
+  <li><strong>What the fleet shows</strong> (2) selects the sites: only your sites, all the sites, by owner or hand-picked. This selection also applies to the big screen.</li>
+  <li>Click a row (3) to select the full site. Or open the row (▸) and click the machines. Then use the commands on the bar that shows.</li>
+  <li>The ↗ arrow opens the management screen of the site.</li>
+</ul>
+<p>When you unlock a full site, the machines with low disk space in the home stay locked, as in the <a href="#precontest">site management</a>.</p>
+</section>
+
+<section id="telao">
+<h2>Big screen</h2>
+<p>The big screen (<code>/dashboard/</code>) shows the fleet live on a TV: powered-on machines, open alerts, mean use and a map of the sites. It only shows data. It does not send commands.</p>
+<figure><img src="../fig/en/telao.webp" alt="The big screen with the scoreboard and the site map"><figcaption>The scoreboard, the charts and the site map.</figcaption></figure>
+<ul>
+  <li>Select the period at the top. The tabs show <strong>Overview</strong>, <strong>Hardware</strong>, <strong>Editors</strong> and <strong>Disk</strong>.</li>
+  <li>Click a site on the map to see its machines.</li>
+  <li>Open the big screen with your session, or with the link from <a href="#chaves">Share dashboard</a>.</li>
+</ul>
+</section>
+
+<section id="pessoas">
+<h2>People and invites</h2>
+<p>The <strong>People</strong> tab shows only for the administration. It has the image requests and the invites of the lab owners.</p>
+<figure><img src="../fig/en/pessoas.webp" alt="The People tab with the requests and the invites"><figcaption>New invite (1), the requests (2) and the invite list (3).</figcaption></figure>
+<h3>Issue an invite</h3>
+<ol>
+  <li>Click <strong>New invite</strong>.</li>
+  <li>Write who the person is (the label) and the quotas: images, models, layer builds and service keys.</li>
+  <li>If you want, limit the invite to one model. You can also set the expiry.</li>
+  <li>Select the <strong>Profile</strong>. It is the maximum profile for the images of the person. With <strong>Free</strong>, the person selects Free or Official for each image and can change it later. With <strong>Official</strong>, all the images of the person are Official.</li>
+  <li>Click <strong>Generate code</strong>. Send the code to the person, with the links to the console and to the image creation.</li>
+</ol>
+<h3>Requests</h3>
+<p>A person who asks for an image without a code shows in <strong>Requests</strong>. Reply with <strong>Issue invite</strong>, <strong>Create the image</strong> or <strong>Reject</strong>.</p>
+<h3>The person page</h3>
+<p>Click a row to open the person page. On this page, you can see the code, change the invite and the quotas, and see the usage. You can also <strong>Suspend</strong> the access, <strong>Revoke</strong> the invite or delete it. Suspend and revoke close the console of the person, but they do not delete the images of the person.</p>
+</section>
+
+<section id="sistema">
+<h2>System</h2>
+<p>The <strong>System</strong> tab shows only for the administration.</p>
+<ul>
+  <li><strong>Boot USB drive</strong>: the kernel, the generic USB drive image and the USB drive state of each image.</li>
+  <li><strong>File publishing</strong>: the upload of the layers and the USB drives to the file server.</li>
+  <li><strong>Credential audit</strong>: who created, replaced or revoked keys, and who changed the profile of an image.</li>
+</ul>
+</section>
+
+<section id="tela-de-bloqueio">
+<h2>Lock screen themes</h2>
+<p>The lock screen covers a locked machine and shows the site, the seat, the team and the logo. The <code>/lock/</code> page shows a preview of each theme. You select the theme in the <strong>Lock screen theme</strong> field of the <a href="#configureitor">configureitor</a>.</p>
+<figure><img src="../fig/en/tela-de-bloqueio.webp" alt="The preview of the lock screen themes"><figcaption>The available themes.</figcaption></figure>
+</section>
+
+<section id="problemas">
+<h2>Common problems</h2>
+<h3>The fields are locked in the configureitor</h3>
+<p>Read the label of the field. See <a href="#campos-travados">Locked fields</a> and <a href="#perfil">Free and Official profiles</a>.</p>
+<h3>I lost the site link</h3>
+<p>The person who manages the image can find the links on the image page, in the <strong>Access</strong> section. Do not replace the token only for this. A new token stops the links that you already gave.</p>
+<h3>I unlocked the room and some machines stay locked</h3>
+<p>These machines have low disk space in the home. See <a href="#precontest">Prepare the contest</a>.</p>
+<h3>The machine does not show on the management screen</h3>
+<p>Look at the screen of the machine. The boot screens tell the problem:</p>
+<table>
+  <tr><th>Screen</th><th>What to do</th></tr>
+  <tr><td>NO NETWORK</td><td>The machine has no network. Check the cable and the DHCP.</td></tr>
+  <tr><td>NO SERVER</td><td>The network works, but the server did not reply, or the machine refused the certificate. Check if the network has a proxy or a login portal.</td></tr>
+  <tr><td>CLOCK</td><td>The clock of the machine is late (the BIOS battery is empty), and the server did not correct the time. Set the date and the time in the BIOS.</td></tr>
+  <tr><td>LOW RAM</td><td>The machine has less memory than the minimum RAM of the site.</td></tr>
+  <tr><td>LOW DISK</td><td>The home has less free space than the minimum for the contest. The boot continues after 30 seconds, but the machine does not unlock with the room.</td></tr>
+  <tr><td>NO HOME</td><td>The disk has no space for the home of the team. Make free space (21 GB) or use a different machine.</td></tr>
+</table>
+<p>The <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> page on the wiki gives the disk space that each machine needs.</p>
+<h3>The wallpaper does not change</h3>
+<p>The organization set it for this image or for the model. Only the administration can change it.</p>
+</section>
+</main>
+</div>
+<script>
+// a troca de idioma leva a seção em que a pessoa estava
+for (const a of document.querySelectorAll(".idiomas a")) {
+  a.addEventListener("click", () => { a.href = a.getAttribute("href").split("#")[0] + location.hash; });
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@
 // 5 s em vez de SSE, e as máquinas de uma sede carregadas só quando alguém a
 // expande — aí sim pela rota que já existe.
 import * as api from "/common/api.js";
+import { montarAjuda } from "/common/ajuda.js";
 import { init, t, apply } from "/common/i18n.js";
 import { esc } from "/common/ui.js";
 import { montarSeletor } from "/common/fleetview.js";
@@ -574,6 +575,7 @@ function atualizarCsv() {
 
 async function main() {
   await init($("#lang"));
+  montarAjuda("frota");
   apply(document);
   renderFiltros();
   atualizarCsv();

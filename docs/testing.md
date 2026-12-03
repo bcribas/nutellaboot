@@ -275,3 +275,24 @@ Os temas usam script clássico (`<script src=…>`), não módulos ES. Isso não
 estilo: os temas são carregados de `file://` dentro do WebKit, e imports de
 módulo são bloqueados por CORS nesse esquema — a tela abriria em branco na
 máquina do competidor.
+
+## 5. As figuras do manual
+
+O manual das telas (`/manual/`, em `web/manual/{pt,en,es}/`) e o painel do
+botão "?" usam figuras tiradas das telas de verdade. Para regerá-las depois de
+mudar uma tela:
+
+```
+tools/nb3-manual-figuras                  # todas, nos três idiomas
+tools/nb3-manual-figuras --so hotconfig   # só as que têm "hotconfig" no nome
+tools/nb3-manual-figuras --manter         # deixa o servidor no ar para olhar
+```
+
+O script sobe um `nb3-dev` na porta 8890 (`--porta` muda) com dados de mentira
+num diretório temporário (uma sede, o laboratório de um sub-admin, times,
+máquinas com duas horas de telemetria, alertas), abre um Firefox sem tela pelo
+Marionette (`tools/marionette.py`, sem geckodriver) e grava WebP sem perda em
+`web/manual/fig/<idioma>/`. Cada figura é uma chamada `figura(...)` no script,
+com as marcas numeradas que o texto cita como (1), (2). O formato de data e hora
+vem do locale do processo do Firefox, então `pt_BR.UTF-8`, `en_US.UTF-8` e
+`es_ES.UTF-8` precisam existir no sistema (`locale -a`).

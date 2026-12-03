@@ -661,3 +661,13 @@ dele. Mesclar não é deployar.
 Código, comentários, mensagens e documentação em **português do Brasil**.
 Comentário só quando explica uma restrição que o código não mostra (por que
 algo é assim), nunca narrando o que a linha faz.
+
+**Manual e ajuda das telas.** Toda tela tem o botão "?" (`web/common/ajuda.js`),
+que mostra a `<section>` do manual (`web/manual/{pt,en,es}/index.html`) cujo id
+a tela pede. Tela nova, aba nova ou mudança visível de tela:
+- chame `montarAjuda()` (ou ponha a aba no mapa `AJUDA` da tela) e escreva a
+  seção nos três idiomas, com os mesmos ids (`tests/test_manual.py` confere);
+- regere as figuras com `tools/nb3-manual-figuras` (servidor de teste com dados
+  de mentira, Firefox sem tela; nenhum dado real entra numa figura). Figura
+  nova é uma chamada `figura(...)` no script e um `<img>` nos três idiomas;
+- o texto em inglês é STE, e nenhum idioma usa travessão.

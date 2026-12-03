@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual do NutellaBoot 3</title>
+<link rel="icon" href="/common/favicon.png">
+<link rel="stylesheet" href="./manual.css">
+<script>
+// o idioma que as telas já usam (o mesmo localStorage do seletor), senão o do navegador
+(() => {
+  const ok = ["pt", "en", "es"];
+  let lang = "";
+  try { lang = localStorage.getItem("nb3-lang") || ""; } catch { /* sem armazenamento */ }
+  if (!ok.includes(lang)) {
+    lang = (navigator.languages || [navigator.language || "en"]).map((l) => String(l).slice(0, 2).toLowerCase()).find((l) => ok.includes(l)) || "en";
+  }
+  location.replace(`./${lang}/${location.hash}`);
+})();
+</script>
+</head>
+<body>
+<header class="mtopo"><a class="marca" href="/">NutellaBoot 3</a><span class="msub">Manual</span></header>
+<main>
+  <p><a href="./pt/">Português</a> · <a href="./en/">English</a> · <a href="./es/">Español</a></p>
+</main>
+</body>
+</html>

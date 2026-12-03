@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual do NutellaBoot 3</title>
+<link rel="icon" href="/common/favicon.png">
+<link rel="stylesheet" href="../manual.css">
+</head>
+<body>
+<header class="mtopo">
+  <a class="marca" href="/">NutellaBoot 3</a>
+  <span class="msub">Manual</span>
+  <span class="espaco"></span>
+  <nav class="idiomas"><a class="on" href="../pt/">PT</a><a href="../en/">EN</a><a href="../es/">ES</a></nav>
+</header>
+<div class="mcorpo">
+<nav class="indice" aria-label="Índice">
+  <ol>
+    <li><a href="#inicio">Visão geral</a></li>
+    <li><a href="#entrar">Entrar</a></li>
+    <li><a href="#criar">Criar uma imagem com código</a></li>
+    <li>Coordenação da sede
+      <ol>
+        <li><a href="#configureitor">Configurar a imagem</a></li>
+        <li><a href="#pendrive">Pendrive de boot</a></li>
+        <li><a href="#hotconfig">Gerir as máquinas</a></li>
+        <li><a href="#precontest">Preparar a prova</a></li>
+        <li><a href="#detalhe-maquina">Detalhe de uma máquina</a></li>
+        <li><a href="#times">Times e logotipos</a></li>
+        <li><a href="#sala">A sala num gráfico</a></li>
+        <li><a href="#alertas">Alertas</a></li>
+      </ol>
+    </li>
+    <li>Laboratório próprio
+      <ol>
+        <li><a href="#console">O console</a></li>
+        <li><a href="#imagens">Imagens</a></li>
+        <li><a href="#perfil">Perfil Livre e Oficial</a></li>
+        <li><a href="#imagem">Página da imagem</a></li>
+        <li><a href="#modelos">Modelos</a></li>
+        <li><a href="#modelo">Página do modelo</a></li>
+        <li><a href="#camadas">Camadas</a></li>
+        <li><a href="#chaves">Chaves de serviço</a></li>
+        <li><a href="#frota">Frota</a></li>
+        <li><a href="#telao">Telão</a></li>
+      </ol>
+    </li>
+    <li>Administração
+      <ol>
+        <li><a href="#pessoas">Pessoas e convites</a></li>
+        <li><a href="#sistema">Sistema</a></li>
+      </ol>
+    </li>
+    <li><a href="#tela-de-bloqueio">Temas da tela de bloqueio</a></li>
+    <li><a href="#problemas">Problemas comuns</a></li>
+  </ol>
+</nav>
+<main>
+<h1>Manual do NutellaBoot 3</h1>
+
+<section id="inicio">
+<h2>Visão geral</h2>
+<p>O NutellaBoot 3 entrega o Maratona Linux às máquinas de uma sala. Cada máquina liga por um pendrive, baixa o sistema deste servidor, aplica a configuração da sala e manda a telemetria (memória, disco, editores em uso, alertas). Pelas telas web você configura a sala, acompanha as máquinas e prepara a prova.</p>
+<h3>As palavras deste manual</h3>
+<table>
+  <tr><th>Palavra</th><th>O que é</th></tr>
+  <tr><td>Imagem</td><td>Uma sala ou sede: as máquinas que ligam com o mesmo pendrive e a mesma configuração. Toda imagem tem um identificador, por exemplo <code>26brsp01</code> ou <code>lab-exemplo</code>.</td></tr>
+  <tr><td>Modelo</td><td>O sistema que a imagem usa (as camadas) e o formulário de configuração, com os valores padrão e os cadeados.</td></tr>
+  <tr><td>Camada</td><td>Um arquivo do sistema (squashfs) que a máquina baixa: a base, a telemetria e pacotes extras.</td></tr>
+  <tr><td>Perfil</td><td><strong>Oficial</strong>: os campos com cadeado no modelo ficam travados. <strong>Livre</strong>: quem cuida da imagem edita tudo. Veja <a href="#perfil">Perfil Livre e Oficial</a>.</td></tr>
+  <tr><td>Pendrive de boot</td><td>O pendrive que faz a máquina ligar pela rede. Um pendrive serve todas as máquinas da sala.</td></tr>
+</table>
+<h3>Quem usa o quê</h3>
+<table>
+  <tr><th>Papel</th><th>Credencial</th><th>Telas</th></tr>
+  <tr><td>Coordenação da sede</td><td>O link da sede, com o token <code>nb3i_…</code></td><td>Configurar a imagem e Gerir as máquinas</td></tr>
+  <tr><td>Dono de laboratório (sub-administração)</td><td>Código de convite <code>NB3-XXXX-XXXX-XXXX</code></td><td>O console <code>/admin/</code>, só com as imagens dele, a Frota e o Telão</td></tr>
+  <tr><td>Administração da maratona</td><td>Chave de administração <code>nb3a_…</code></td><td>Tudo, inclusive Pessoas e Sistema</td></tr>
+  <tr><td>Juiz (MOJ) e telão compartilhado</td><td>Chave de serviço <code>nb3s_…</code></td><td>A API e o link do telão</td></tr>
+</table>
+<h3>O botão de ajuda</h3>
+<p>Toda tela tem um botão <strong>?</strong> no alto, ao lado do idioma. Ele abre ao lado a parte deste manual que fala da tela em que você está. O link <strong>Abrir no manual</strong> abre o manual inteiro.</p>
+<figure><img src="../fig/pt/ajuda.webp" alt="A tela de gestão com o painel de ajuda aberto à direita"><figcaption>O botão de ajuda (1) e o painel com o trecho do manual.</figcaption></figure>
+</section>
+
+<section id="entrar">
+<h2>Entrar</h2>
+<p>A página inicial do servidor tem uma caixa para cada papel.</p>
+<figure><img src="../fig/pt/inicio.webp" alt="A página inicial com as caixas de coordenação, criação de imagem e administração"><figcaption>A página inicial.</figcaption></figure>
+<ol>
+  <li><strong>Sou coordenador de sede (1).</strong> Digite o identificador e o token da imagem. Quando os dois conferem, os botões <strong>Configurar a imagem</strong> e <strong>Gerir as máquinas</strong> ficam disponíveis. Você também pode abrir direto o link que recebeu da administração: ele já leva o identificador e o token.</li>
+  <li><strong>Quero uma imagem própria (2).</strong> Abre a criação de imagem com código de convite. Veja <a href="#criar">Criar uma imagem com código</a>.</li>
+  <li><strong>Sou da administração (3).</strong> Digite a chave de administração ou o seu código de convite e clique em <strong>Entrar na administração</strong>. A sessão vale por 30 dias a partir do último uso. A chave não fica guardada na página.</li>
+</ol>
+<p>A tela <code>/admin/</code> pede a mesma chave quando não há sessão:</p>
+<figure><img src="../fig/pt/entrar.webp" alt="O formulário de entrada do console"><figcaption>Digite a chave ou o código (1) e clique em Entrar (2).</figcaption></figure>
+<p class="nota">O token, o código de convite e as chaves são senhas. Não os coloque em lugares públicos. Quem tem o link da sede consegue mudar a configuração e mandar comandos às máquinas.</p>
+</section>
+
+<section id="criar">
+<h2>Criar uma imagem com código de convite</h2>
+<p>Com um código de convite, você cria a imagem do seu laboratório sem esperar a administração. Abra <code>/criar/</code> ou clique em <strong>Criar minha imagem</strong> na página inicial.</p>
+<figure><img src="../fig/pt/criar.webp" alt="A tela de criação de imagem"><figcaption>A criação de imagem com código.</figcaption></figure>
+<ol>
+  <li>Na aba <strong>Tenho um código de convite (1)</strong>, digite o código.</li>
+  <li>Se você já criou uma imagem antes, clique em <strong>Entrar no meu console (2)</strong> para gerir as imagens que já existem.</li>
+  <li>Para criar outra, digite o identificador (3). Use letras minúsculas, números, ponto e hífen. Nomes que começam por número são da administração da maratona.</li>
+  <li>Escolha o modelo base (4) e clique em <strong>Criar imagem (5)</strong>.</li>
+  <li>Guarde os dados que aparecem: o token, as chaves e os dois links. Você também os encontra depois no console, na seção <strong>Acesso</strong> da <a href="#imagem">página da imagem</a>.</li>
+  <li>Prepare o <a href="#pendrive">pendrive de boot</a> e ajuste a <a href="#configureitor">configuração</a>.</li>
+</ol>
+<p>O perfil da imagem nova é o do seu convite: Livre, se o convite é Livre. Veja <a href="#perfil">Perfil Livre e Oficial</a>.</p>
+<p>Sem código, use a aba <strong>Não tenho código</strong>: escreva o nome que você quer, o seu contato e para que vai usar. A administração recebe o pedido e responde pelo contato.</p>
+</section>
+
+<section id="configureitor">
+<h2>Configurar a imagem</h2>
+<p>A tela <strong>Configurar a imagem</strong> (o configureitor) muda o que vale para todas as máquinas da imagem. As mudanças são aplicadas no <strong>próximo boot</strong> de cada máquina.</p>
+<figure><img src="../fig/pt/configureitor-topo.webp" alt="O configureitor com o papel de parede e o formulário"><figcaption>O link para a gestão das máquinas (1), o papel de parede (2) e o formulário (3).</figcaption></figure>
+<h3>Mudar a configuração</h3>
+<ol>
+  <li>Abra o link de configuração da sede, ou clique em <strong>Configurar a imagem</strong> na tela de gestão.</li>
+  <li>Mude os campos. Cada campo tem uma explicação curta embaixo do nome.</li>
+  <li>Clique em <strong>Salvar</strong> no fim do formulário.</li>
+  <li>Reinicie as máquinas que já estão ligadas, se a mudança precisa valer agora.</li>
+</ol>
+<p>Os campos mais usados:</p>
+<table>
+  <tr><th>Campo</th><th>Para que serve</th></tr>
+  <tr><td>Login automático</td><td>Entra direto no usuário <code>icpc</code> ao ligar.</td></tr>
+  <tr><td>Limpar a home a cada boot</td><td>Apaga os arquivos do usuário <code>icpc</code> toda vez que a máquina liga.</td></tr>
+  <tr><td>Fuso horário, Layouts de teclado, Idioma das telas</td><td>O relógio e o teclado das máquinas.</td></tr>
+  <tr><td>RAM mínima, Home livre mínima</td><td>A máquina com menos memória ou menos espaço na home avisa no boot.</td></tr>
+  <tr><td>Desligar o firewall, Liberados no firewall</td><td>O que as máquinas acessam na rede durante a prova.</td></tr>
+  <tr><td>Permitir pendrives, máquina virtual, mexer na rede</td><td>O que o time consegue fazer na máquina.</td></tr>
+  <tr><td>Monitores permitidos</td><td>Mais monitores do que isto gera um alerta.</td></tr>
+  <tr><td>Tema da tela de bloqueio</td><td>A aparência da tela que cobre a máquina travada. Veja <a href="#tela-de-bloqueio">os temas</a>.</td></tr>
+  <tr><td>Semear a imagem (P2P), Limite de semeadores</td><td>Máquinas que acabaram de baixar o sistema servem as outras. Veja <a href="#semeadores">Semeadores</a>.</td></tr>
+</table>
+<h3 id="campos-travados">Campos travados</h3>
+<p>Um campo travado aparece apagado, com uma etiqueta amarela, e não muda. A etiqueta diz quem o trava:</p>
+<figure><img src="../fig/pt/configureitor.webp" alt="Campos travados pelo perfil Oficial, com o aviso no alto do formulário"><figcaption>O aviso do perfil Oficial (1) e a etiqueta de um campo travado (2).</figcaption></figure>
+<ul>
+  <li><strong>Definido pela organização da maratona:</strong> a sede é da maratona, e a organização decide estes campos. Peça a mudança à administração.</li>
+  <li><strong>Travado pelo perfil Oficial:</strong> a imagem é de um laboratório e tem o perfil Oficial. O aviso no alto do formulário diz quantos campos estão travados e o que fazer. Quem cuida da imagem passa o perfil para Livre no console. Veja <a href="#perfil">Perfil Livre e Oficial</a>.</li>
+</ul>
+<h3 id="papel-de-parede">Papel de parede</h3>
+<ol>
+  <li>Clique em <strong>Escolher arquivo</strong> e escolha um PNG ou JPEG.</li>
+  <li>Clique em <strong>Enviar</strong>. O arquivo fica no servidor.</li>
+  <li>Para voltar ao papel de parede padrão, clique em <strong>Remover</strong>.</li>
+</ol>
+<p>Se os botões estão apagados, o papel de parede foi definido pela organização e só a administração o troca.</p>
+<h3 id="semeadores">Semeadores</h3>
+<p>Com <strong>Semear a imagem (P2P)</strong> ligado, as primeiras máquinas que baixam o sistema ficam paradas no boot, na tela SEEDING, e servem o sistema às outras. Isso alivia a rede da sede quando a sala inteira liga junto. O limite de semeadores diz quantas máquinas fazem isso ao mesmo tempo.</p>
+<p>A caixa <strong>Semeadores</strong> lista as máquinas que estão semeando agora. Para soltar uma, clique no <strong>×</strong> da linha: ela termina o boot em até um minuto. Na própria máquina, apertar ENTER na tela SEEDING faz o mesmo.</p>
+</section>
+
+<section id="pendrive">
+<h2>Pendrive de boot</h2>
+<p>As máquinas ligam por um pendrive. Grave o pendrive uma vez: o mesmo pendrive serve todas as máquinas da sala, e a máquina o libera logo no início do boot.</p>
+<figure><img src="../fig/pt/pendrive.webp" alt="O bloco do pendrive de boot com as opções de download"><figcaption>O bloco do pendrive, no configureitor e na página da imagem.</figcaption></figure>
+<h3>Jeito 1: imagem genérica e o arquivo da sala</h3>
+<ol>
+  <li>Clique em <strong>Baixar</strong> na linha <strong>imagem do pendrive</strong>. Ela é a mesma para todas as sedes.</li>
+  <li>Clique em <strong>Baixar</strong> na linha <code>nutellaboot.conf</code>. Este arquivo tem o identificador e a chave da sua sala.</li>
+  <li>Grave a imagem no pendrive. No Linux:
+    <pre>zcat ARQUIVO.img.gz | sudo dd of=/dev/sdX bs=4M status=progress oflag=sync</pre>
+    Troque <code>/dev/sdX</code> pelo pendrive. Confira o nome antes: o <code>dd</code> apaga o disco que você indicar.</li>
+  <li>Copie o <code>nutellaboot.conf</code> para dentro do pendrive. A partição é FAT e abre em qualquer computador.</li>
+</ol>
+<h3>Jeito 2: imagem já configurada</h3>
+<p>Na linha <strong>imagem já configurada</strong>, clique em <strong>Gerar</strong>, espere ficar pronta e clique em <strong>Baixar</strong>. Grave como no jeito 1. Não é preciso copiar nada, mas este pendrive só serve nesta sala.</p>
+<p>Se aparecer <strong>Desatualizada</strong>, a chave de boot, o sistema de boot ou o endereço do servidor mudou: clique em <strong>Gerar de novo</strong> e grave outra vez.</p>
+<h3>Pendrive de instalação</h3>
+<p>O <strong>pendrive de instalação</strong> instala o boot no disco da máquina, para ela ligar sem pendrive. O menu começa no boot normal; a instalação só acontece se alguém a escolher e digitar YES.</p>
+<p class="nota">Instalar no disco inteiro apaga o disco da máquina.</p>
+<p>O espaço em disco que a máquina precisa está na página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> da wiki: 30 GB livres numa partição no primeiro boot e 10 GB livres na home no início da prova.</p>
+</section>
+
+<section id="hotconfig">
+<h2>Gerir as máquinas</h2>
+<p>A tela <strong>Gerir as máquinas</strong> (o hotconfig) mostra as máquinas da sede ao vivo e manda comandos a elas. Abra o link de gestão da sede, ou clique em <strong>Gerir as máquinas</strong> no configureitor.</p>
+<figure><img src="../fig/pt/hotconfig.webp" alt="A tela de gestão com a faixa de alertas, os filtros, os comandos e os cartões das máquinas"><figcaption>As visões (1), a faixa de alertas (2), os filtros (3), os comandos (4), uma máquina com pouco disco (5) e uma máquina travada (6).</figcaption></figure>
+<h3>O alto da tela</h3>
+<ul>
+  <li>O número de máquinas online e o total. A bolinha verde diz que a tela recebe as mudanças ao vivo.</li>
+  <li>As visões (1): <strong>Máquinas</strong>, <a href="#times">Times</a>, <a href="#sala">Sala</a> e <a href="#alertas">Alertas</a>.</li>
+  <li><strong>Relatório</strong> abre um relatório do período em outra aba.</li>
+  <li><strong>Ativar som</strong> toca um aviso quando um alerta novo chega. Ligue-o no computador da coordenação durante a prova.</li>
+</ul>
+<p>A faixa vermelha (2) mostra os alertas abertos de todas as máquinas. <strong>Dispensar</strong> fecha um alerta depois que alguém conferiu a máquina.</p>
+<h3>Os cartões</h3>
+<p>Cada cartão é uma máquina: o lugar e o time, o MAC, a memória, a carga, o firewall e o espaço na home. A cor da borda esquerda diz o estado:</p>
+<table>
+  <tr><th>Cor</th><th>Estado</th></tr>
+  <tr><td>Verde</td><td>Online, sem problema.</td></tr>
+  <tr><td>Amarelo</td><td>Sem contato há pouco tempo (menos de 10 minutos).</td></tr>
+  <tr><td>Cinza</td><td>Offline.</td></tr>
+  <tr><td>Vermelho</td><td>A máquina avisou um problema de recursos.</td></tr>
+</table>
+<p>O cadeado 🔒 diz que a tela da máquina está travada (6). O ícone 🔌 e o contorno vermelho dizem que há alerta aberto, por exemplo um pendrive conectado. A home em vermelho (5) diz que o espaço livre está abaixo do mínimo para a prova.</p>
+<h3>Escolher máquinas e mandar comandos</h3>
+<ol>
+  <li>Use os filtros (3) para ver só parte da sala: <strong>Ligadas</strong>, <strong>Todas</strong>, <strong>Com dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>Em alerta</strong>, <strong>Sem time</strong> ou <strong>Offline</strong>. A busca procura pelo MAC, pelo time ou pelo lugar.</li>
+  <li>Clique num cartão para selecioná-lo, ou clique em <strong>Selecionar todas</strong> para selecionar o que o filtro mostra.</li>
+  <li>Clique no comando (4). A tela pede confirmação.</li>
+</ol>
+<p class="nota">A seleção continua quando você troca de filtro. Clique em <strong>Limpar seleção</strong> antes de escolher outro grupo, para o comando não ir também às máquinas que sumiram da tela.</p>
+<table>
+  <tr><th>Comando</th><th>O que faz</th></tr>
+  <tr><td>Bloquear tela / Desbloquear tela</td><td>Trava ou destrava a tela das máquinas. Veja <a href="#precontest">Preparar a prova</a>.</td></tr>
+  <tr><td>Limpar a home</td><td>Apaga os arquivos do time.</td></tr>
+  <tr><td>Ligar firewall / Desligar firewall</td><td>Liga ou desliga o firewall. Se o modelo trava o firewall, o botão contrário fica apagado.</td></tr>
+  <tr><td>Zerar contagem de editores</td><td>Recomeça a contagem de tempo de cada editor.</td></tr>
+  <tr><td>Pre-contest</td><td>Prepara para a prova: limpa a home, trava a tela, zera os editores e liga o firewall.</td></tr>
+  <tr><td>Reiniciar / Desligar</td><td>Reinicia ou desliga as máquinas.</td></tr>
+</table>
+<p>Embaixo dos comandos aparece o progresso de cada ordem: quantas máquinas confirmaram, quantas não responderam a tempo e quantas ainda faltam.</p>
+<p>Clique duas vezes num cartão para abrir o <a href="#detalhe-maquina">detalhe da máquina</a>.</p>
+</section>
+
+<section id="precontest">
+<h2>Preparar a prova</h2>
+<h3>Antes da prova</h3>
+<ol>
+  <li>Ligue todas as máquinas da sala no dia anterior. Confira se todas aparecem na gestão e se nenhuma tem a home em vermelho.</li>
+  <li>Na visão <strong>Times</strong>, confira se cada máquina tem o time certo. Veja <a href="#times">Times e logotipos</a>.</li>
+  <li>No dia da prova, clique em <strong>Selecionar todas</strong> e depois em <strong>Pre-contest</strong>.</li>
+  <li>Digite o número de máquinas para confirmar e clique em <strong>Confirmar</strong>.</li>
+</ol>
+<figure><img src="../fig/pt/precontest.webp" alt="A confirmação do Pre-contest pede o número de máquinas"><figcaption>O Pre-contest apaga o trabalho dos times: a tela pede o número de máquinas para confirmar.</figcaption></figure>
+<h3>No início da prova</h3>
+<ol>
+  <li>Clique em <strong>Selecionar todas</strong>.</li>
+  <li>Clique em <strong>Desbloquear tela</strong> e confirme.</li>
+  <li>Se a tela avisar que algumas máquinas continuam travadas por falta de disco na home, confira essas máquinas.</li>
+</ol>
+<p>Uma máquina com menos espaço livre na home do que o mínimo da sede (10 GB, normalmente) não é destravada junto com a sala: o time ficaria sem espaço no meio da prova. Para essa máquina:</p>
+<ul>
+  <li>limpe a home dela (<strong>Limpar a home</strong>) e espere ela mandar o espaço novo; ou</li>
+  <li>troque o time de máquina; ou</li>
+  <li>se você sabe que a máquina pode começar assim, abra o detalhe dela e clique em <strong>Desbloquear tela</strong>. O destrave de uma máquina sozinha não confere o disco.</li>
+</ul>
+</section>
+
+<section id="detalhe-maquina">
+<h2>Detalhe de uma máquina</h2>
+<p>Clique duas vezes num cartão para abrir o detalhe.</p>
+<figure><img src="../fig/pt/detalhe-maquina.webp" alt="O detalhe de uma máquina com os gráficos de memória e carga"><figcaption>O detalhe abre nos gráficos das últimas 2 horas.</figcaption></figure>
+<table>
+  <tr><th>Aba</th><th>O que mostra</th></tr>
+  <tr><td>Gráficos</td><td>Memória, espaço na home, carga e swap no período escolhido (30 min a 24 h).</td></tr>
+  <tr><td>Estado agora</td><td>A última telemetria completa que a máquina mandou.</td></tr>
+  <tr><td>Logs</td><td>O registro do sistema da máquina. <strong>Baixar</strong> salva o arquivo.</td></tr>
+  <tr><td>Time</td><td>O time desta máquina: vincular, trocar ou desvincular. Veja <a href="#times">Times</a>.</td></tr>
+  <tr><td>Alertas</td><td>Os alertas da máquina e o botão para dispensar todos.</td></tr>
+  <tr><td>Ordens</td><td>Os comandos que a máquina executou e o resultado de cada um.</td></tr>
+</table>
+<p>O botão <strong>Bloquear tela</strong> ou <strong>Desbloquear tela</strong> no pé do detalhe age só nesta máquina, sem pedir confirmação. O destrave daqui vale mesmo com pouco disco na home.</p>
+</section>
+
+<section id="times">
+<h2>Times e logotipos</h2>
+<p>A visão <strong>Times</strong> tem a lista dos times que a sede espera e o vínculo de cada time a uma máquina. O nome do time e o logotipo da instituição aparecem na tela de bloqueio da máquina dele.</p>
+<figure><img src="../fig/pt/times.webp" alt="A visão Times com a lista de times e os vínculos"><figcaption>A lista de times, à esquerda, e as máquinas sem time e os times sem máquina, à direita.</figcaption></figure>
+<h3>Carregar a lista</h3>
+<ol>
+  <li>Abra <strong>Importar uma lista</strong>.</li>
+  <li>Cole a lista ou escolha um arquivo CSV, TSV ou JSON. As colunas do CSV são: <code>user_id, name, display_name, org_id, org_name, country, seat</code>. O cabeçalho é opcional.</li>
+  <li>Confira a prévia: quantos times novos, quantos a atualizar e quantos sem <code>user_id</code>.</li>
+  <li>Clique em <strong>Mesclar</strong> para acrescentar e atualizar, ou em <strong>Substituir tudo</strong> para trocar a lista inteira. Times que já têm máquina não são apagados.</li>
+</ol>
+<p>O juiz (MOJ) também pode mandar a lista pela API. Para um time só, use <strong>Acrescentar um time</strong>.</p>
+<h3>Vincular um time a uma máquina</h3>
+<ol>
+  <li>Na coluna <strong>Vínculos</strong>, clique na máquina sem time, ou abra o detalhe da máquina na aba <strong>Time</strong>.</li>
+  <li>Busque o time, escolha-o na lista e, se quiser, informe o lugar.</li>
+  <li>Clique em <strong>Vincular time</strong>. Se o time já está em outra máquina, a tela pergunta se deve movê-lo.</li>
+</ol>
+<h3>Logotipos</h3>
+<p>Em <strong>Logotipos das instituições</strong>, escolha um SVG ou PNG (até 2 MB) para cada instituição. O logotipo aparece na tela de bloqueio dos times dela.</p>
+</section>
+
+<section id="sala">
+<h2>A sala num gráfico</h2>
+<p>A visão <strong>Sala</strong> compara todas as máquinas no período: quem mais usou memória, swap, carga, pressão ou disco. Use-a para achar a máquina que está com problema durante a prova.</p>
+<figure><img src="../fig/pt/sala.webp" alt="A visão Sala com o ranking das máquinas"><figcaption>O ranking de memória das últimas 2 horas.</figcaption></figure>
+<ol>
+  <li>Escolha o período e a medida.</li>
+  <li>Escolha <strong>ranking</strong> (uma tabela do pico para baixo) ou <strong>miniaturas</strong> (um gráfico pequeno por máquina, na mesma escala).</li>
+  <li>Clique numa máquina para abrir o detalhe dela.</li>
+</ol>
+</section>
+
+<section id="alertas">
+<h2>Alertas</h2>
+<p>As máquinas avisam quando algo foge da regra da prova. O alerta aparece na faixa vermelha da tela de gestão, toca o som (se estiver ligado) e fica registrado.</p>
+<table>
+  <tr><th>Alerta</th><th>O que aconteceu</th></tr>
+  <tr><td>Pendrive, celular, tethering ou dispositivo USB conectado</td><td>Alguém ligou um dispositivo USB na máquina.</td></tr>
+  <tr><td>CD/DVD inserido</td><td>Alguém pôs um disco no leitor.</td></tr>
+  <tr><td>Mais de um monitor</td><td>A máquina tem mais monitores do que a sede permite.</td></tr>
+  <tr><td>Pouco disco na home</td><td>A home tem menos espaço livre que o mínimo para a prova.</td></tr>
+  <tr><td>Raiz em RAM quase cheia</td><td>O sistema da máquina está sem espaço. Reinicie a máquina fora da prova.</td></tr>
+  <tr><td>Identidade duplicada</td><td>Duas máquinas mandam a mesma identificação (o machine-id).</td></tr>
+</table>
+<figure><img src="../fig/pt/alertas.webp" alt="O histórico de alertas da sede"><figcaption>O histórico de alertas da sede.</figcaption></figure>
+<p>Para fechar um alerta, confira a máquina e clique em <strong>Dispensar</strong> na faixa, ou use a aba <strong>Alertas</strong> do detalhe da máquina. A visão <strong>Alertas</strong> mostra o histórico, com quem dispensou cada um. <strong>Baixar CSV</strong> salva o histórico.</p>
+</section>
+
+<section id="console">
+<h2>O console</h2>
+<p>O console (<code>/admin/</code>) é onde se criam e se gerem as imagens, os modelos, as camadas e as chaves. O dono de laboratório entra com o código de convite e vê só o que é dele. A administração entra com a chave de administração e vê tudo.</p>
+<figure><img src="../fig/pt/console-sub.webp" alt="O console de um dono de laboratório na aba Imagens"><figcaption>As abas (1), a cota do convite (2), o botão Nova imagem (3) e uma imagem da lista (4).</figcaption></figure>
+<ul>
+  <li><strong>Imagens</strong>: as suas salas. Veja <a href="#imagens">Imagens</a>.</li>
+  <li><strong>Modelos</strong>: o sistema e o formulário das imagens. Veja <a href="#modelos">Modelos</a>.</li>
+  <li><strong>Camadas</strong>: construir pacotes extras. Veja <a href="#camadas">Camadas</a>.</li>
+  <li><strong>Chaves</strong>: chaves para o juiz e para o telão. Veja <a href="#chaves">Chaves de serviço</a>.</li>
+  <li><strong>Pessoas</strong> e <strong>Sistema</strong> só aparecem para a administração.</li>
+</ul>
+<p>A linha da cota (2) diz quantos modelos, imagens, construções de camada e chaves o seu convite ainda permite. No alto, <strong>Frota</strong> abre a <a href="#frota">visão de todas as suas salas</a> e <strong>Dashboard</strong> abre o <a href="#telao">telão</a>.</p>
+</section>
+
+<section id="imagens">
+<h2>Imagens</h2>
+<p>A aba <strong>Imagens</strong> lista as imagens. Clique numa linha para abrir a <a href="#imagem">página da imagem</a>. Use a busca e o filtro de perfil para achar uma imagem.</p>
+<h3>Criar uma imagem</h3>
+<ol>
+  <li>Clique em <strong>Nova imagem</strong>.</li>
+  <li>Digite o identificador e o nome.</li>
+  <li>Escolha o modelo. Só aparecem modelos que já têm camadas.</li>
+  <li>Escolha o <strong>Perfil</strong> (1). Para o dono de laboratório, vem marcado o perfil do convite. Veja <a href="#perfil">Perfil Livre e Oficial</a>.</li>
+  <li>Se quiser, escolha um papel de parede.</li>
+  <li>Clique em <strong>Criar</strong>. O console abre a página da imagem na seção <strong>Acesso</strong>, com os links para a sede.</li>
+</ol>
+<figure><img src="../fig/pt/nova-imagem.webp" alt="O diálogo Nova imagem com o campo Perfil"><figcaption>O diálogo Nova imagem e o campo Perfil (1).</figcaption></figure>
+<p>A administração também tem <strong>Criação em massa</strong>: uma imagem por linha, no formato <code>identificador⇥nome⇥modelo</code>. No fim, <strong>Baixar credenciais (CSV)</strong> salva os links e as chaves de todas.</p>
+</section>
+
+<section id="perfil">
+<h2>Perfil Livre e Oficial</h2>
+<p>O perfil diz quem pode mudar os campos com cadeado do modelo: RAM mínima, firewall, pendrives, máquina virtual, rede, página inicial, monitores, login automático, idioma, home livre mínima e as senhas.</p>
+<table>
+  <tr><th>Perfil</th><th>Campos com cadeado</th><th>Para quê</th></tr>
+  <tr><td>Oficial</td><td>Travados no configureitor, também para o dono da imagem.</td><td>Sedes de prova: as regras da maratona valem e ninguém as muda por engano.</td></tr>
+  <tr><td>Livre</td><td>O dono da imagem edita todos.</td><td>Laboratórios, aulas e treinos.</td></tr>
+</table>
+<h3>Quem escolhe e quem muda</h3>
+<ul>
+  <li>O perfil é escolhido na criação da imagem.</li>
+  <li>O <strong>dono de laboratório com convite Livre</strong> muda o perfil quando quiser, na página da imagem, seção <strong>Geral</strong>.</li>
+  <li>Com <strong>convite Oficial</strong>, todas as imagens do dono são Oficiais. Só a administração da maratona muda o perfil.</li>
+  <li>A <strong>administração</strong> muda o perfil de qualquer imagem.</li>
+</ul>
+<h3>Liberar os campos de uma imagem Oficial</h3>
+<ol>
+  <li>No console, abra a aba <strong>Imagens</strong> e clique na imagem.</li>
+  <li>Na seção <strong>Geral</strong>, mude o <strong>Perfil</strong> para <strong>Livre</strong> (1).</li>
+  <li>Clique em <strong>Salvar</strong> (2).</li>
+  <li>Recarregue o configureitor: os campos ficam editáveis.</li>
+</ol>
+<figure><img src="../fig/pt/perfil.webp" alt="A seção Geral da página da imagem com o campo Perfil"><figcaption>O campo Perfil (1) e o botão Salvar (2) na página da imagem.</figcaption></figure>
+<p>Ao voltar para Oficial, os campos com cadeado voltam ao valor padrão do modelo.</p>
+<p>Se o campo Perfil não aparece, o seu convite é Oficial. Peça a mudança à administração da maratona. Toda troca de perfil fica registrada na auditoria do servidor.</p>
+</section>
+
+<section id="imagem">
+<h2>Página da imagem</h2>
+<p>Tudo o que se faz com uma imagem fica na página dela. Os botões do alto (1) abrem a gestão das máquinas e a configuração em outra aba.</p>
+<figure><img src="../fig/pt/imagem.webp" alt="O começo da página de uma imagem"><figcaption>Os botões para a sede (1) e a seção Geral (2).</figcaption></figure>
+<table>
+  <tr><th>Seção</th><th>O que tem</th></tr>
+  <tr><td>Geral</td><td>O nome, o modelo e o perfil. A administração também vê a trava do papel de parede, o dashboard e a cota de construções.</td></tr>
+  <tr><td>Papel de parede</td><td>O papel de parede desta imagem, ou o herdado do modelo.</td></tr>
+  <tr><td>Acesso</td><td>Os links para a sede e as credenciais.</td></tr>
+  <tr><td>Pendrive de boot</td><td>O mesmo bloco do configureitor. Veja <a href="#pendrive">Pendrive de boot</a>.</td></tr>
+  <tr><td>Camadas</td><td>As camadas que a máquina baixa: as do modelo e as só desta imagem. Veja <a href="#camadas">Camadas</a>.</td></tr>
+  <tr><td>Webhooks</td><td>Só a administração: avisos HTTP para outros sistemas quando algo acontece na sede.</td></tr>
+  <tr><td>Apagar a imagem</td><td>Apaga a imagem. Para confirmar, digite o identificador.</td></tr>
+</table>
+<h3>Acesso: links e credenciais</h3>
+<figure><img src="../fig/pt/acesso.webp" alt="A seção Acesso com os links da sede e as credenciais"><figcaption>Os links para a sede e as três credenciais.</figcaption></figure>
+<ul>
+  <li><strong>Link de configuração</strong> e <strong>Link de gestão</strong>: entregue os dois à coordenação da sede. Use <strong>Mostrar</strong> e <strong>Copiar</strong>.</li>
+  <li><strong>Token</strong>: está nos dois links. <strong>Trocar</strong> invalida os links antigos; mande os novos à coordenação.</li>
+  <li><strong>Chave de boot</strong>: está no pendrive. Trocar exige gravar os pendrives de novo.</li>
+  <li><strong>Chave de máquina</strong>: as máquinas a usam para mandar a telemetria e a recebem no boot. Troque só se ela vazou. Durante a carência (12 h ou 48 h), a chave antiga continua valendo, para as máquinas ligadas não pararem de mandar a telemetria.</li>
+</ul>
+</section>
+
+<section id="modelos">
+<h2>Modelos</h2>
+<p>O modelo é o sistema da imagem (as camadas) e o formulário (os padrões e os cadeados). Várias imagens usam o mesmo modelo. O dono de laboratório pode usar os modelos públicos da administração, como o da maratona, e pode criar modelos próprios até a cota do convite.</p>
+<figure><img src="../fig/pt/modelos.webp" alt="A página de um modelo com a seção Geral e as camadas"><figcaption>A página de um modelo: Geral (1) e Camadas (2).</figcaption></figure>
+<h3>Criar um modelo</h3>
+<ol>
+  <li>Na aba <strong>Modelos</strong>, clique em <strong>Novo modelo</strong>.</li>
+  <li>Digite o nome e a descrição.</li>
+  <li>Em <strong>Partir de</strong>, escolha um modelo para copiar as camadas e o formulário, ou <strong>(do zero)</strong>.</li>
+  <li>Clique em <strong>Criar</strong>.</li>
+</ol>
+<p>Um modelo público de outro dono abre só para leitura. Use <strong>Duplicar</strong> para ter uma cópia sua.</p>
+</section>
+
+<section id="modelo">
+<h2>Página do modelo</h2>
+<table>
+  <tr><th>Seção</th><th>O que tem</th></tr>
+  <tr><td>Geral</td><td>A descrição e a trava do papel de parede. A administração também escolhe se o modelo é público e o kernel do boot.</td></tr>
+  <tr><td>Camadas</td><td>A ordem das camadas. Use ↑ e ↓ para mudar a ordem, <strong>Anexar camada</strong> e <strong>Construir camada</strong> para acrescentar.</td></tr>
+  <tr><td>Papel de parede</td><td>O papel de parede de todas as imagens do modelo que não têm um próprio.</td></tr>
+  <tr><td>Formulário da sede</td><td>O valor padrão de cada campo e o cadeado.</td></tr>
+  <tr><td>Imagens deste modelo</td><td>As imagens que usam o modelo.</td></tr>
+  <tr><td>Apagar o modelo</td><td>Só funciona quando nenhuma imagem usa o modelo.</td></tr>
+</table>
+<h3>Padrões e cadeados do formulário</h3>
+<figure><img src="../fig/pt/modelo-formulario.webp" alt="O formulário do modelo com os valores padrão e os cadeados"><figcaption>Cada campo tem o valor padrão e o cadeado <strong>Só a administração</strong> (1).</figcaption></figure>
+<ol>
+  <li>Mude o <strong>Valor padrão</strong> do campo. Nas imagens Oficiais, um campo com cadeado usa sempre o padrão do modelo. Nos outros campos, o padrão vale até a imagem gravar um valor próprio; salvar o configureitor grava todos os campos que a pessoa pode editar.</li>
+  <li>Marque <strong>Só a administração</strong> para travar o campo nas imagens Oficiais deste modelo. Nas imagens Livres, o cadeado não vale.</li>
+  <li>Use <strong>textos</strong> para mudar o nome e a explicação do campo, nos três idiomas.</li>
+  <li>Clique em <strong>Salvar</strong>.</li>
+</ol>
+</section>
+
+<section id="camadas">
+<h2>Camadas</h2>
+<p>A camada extra põe pacotes a mais no sistema, por exemplo um editor ou uma linguagem que o modelo não tem.</p>
+<ol>
+  <li>Clique em <strong>Construir camada</strong>, na aba <strong>Camadas</strong>, na página do modelo ou na página da imagem.</li>
+  <li>Dê um nome e escreva os pacotes, separados por espaço ou vírgula.</li>
+  <li>Escolha onde anexar quando ficar pronta: no modelo inteiro ou só em algumas imagens.</li>
+  <li>Clique em <strong>Construir</strong>. A construção entra na fila; <strong>Log</strong> mostra o andamento.</li>
+  <li>Quando ficar pronta, ela é anexada. Se não escolheu onde, clique em <strong>Anexar</strong> na lista de construções.</li>
+</ol>
+<p>As máquinas baixam a camada nova no próximo boot. Cada convite tem uma cota de construções.</p>
+</section>
+
+<section id="chaves">
+<h2>Chaves de serviço</h2>
+<p>Chave de serviço é a credencial de outro sistema, como o juiz (MOJ), ou do telão. Ela dá acesso só ao que você marcar e só às imagens que você escolher.</p>
+<figure><img src="../fig/pt/chaves.webp" alt="A lista de chaves de serviço"><figcaption>A lista de chaves de serviço.</figcaption></figure>
+<h3>Criar uma chave para o juiz</h3>
+<ol>
+  <li>Na aba <strong>Chaves</strong>, clique em <strong>Nova chave de serviço</strong>.</li>
+  <li>Dê um nome e marque os escopos: ler as máquinas, mandar comandos, dispensar alertas, vincular times, ler e escrever a lista de times, escrever a configuração, webhooks, ler a frota.</li>
+  <li>Em <strong>Imagens</strong>, escreva quais imagens a chave alcança, por exemplo <code>26br*</code>.</li>
+  <li>Clique em <strong>Criar</strong> e copie a chave. Ela aparece uma vez só.</li>
+</ol>
+<h3>Compartilhar o telão</h3>
+<p><strong>Compartilhar dashboard</strong> cria um link do <a href="#telao">telão</a> que abre sem sessão, para uma TV ou para outra pessoa. O link pode seguir a sua seleção da frota ou uma lista fixa de imagens. Ele aparece uma vez só.</p>
+<p><strong>Trocar</strong> gera uma chave nova com os mesmos acessos e invalida a antiga. <strong>Revogar</strong> apaga a chave.</p>
+</section>
+
+<section id="frota">
+<h2>Frota</h2>
+<p>A <strong>Frota</strong> (<code>/laboratorios/</code>) mostra todas as suas sedes numa tabela e manda comandos para várias de uma vez.</p>
+<figure><img src="../fig/pt/frota.webp" alt="A tela Frota com a tabela de sedes"><figcaption>Os filtros (1), a seleção das sedes que aparecem (2) e a tabela (3).</figcaption></figure>
+<ul>
+  <li>Os filtros (1) mostram as sedes em alerta, com máquinas bloqueadas ou com máquinas offline. <strong>Últimos dias</strong> muda a janela de máquinas ativas e novas.</li>
+  <li><strong>O que aparece na frota</strong> (2) escolhe as sedes: só as suas, todas, por dono ou escolhidas à mão. A escolha também vale para o telão.</li>
+  <li>Clique numa linha (3) para selecionar a sede inteira, ou abra a linha (▸) e clique nas máquinas. Depois use os comandos da barra que aparece.</li>
+  <li>A seta ↗ abre a gestão da sede.</li>
+</ul>
+<p>Destravar uma sede inteira pula as máquinas com pouco disco na home, como na <a href="#precontest">gestão da sede</a>.</p>
+</section>
+
+<section id="telao">
+<h2>Telão</h2>
+<p>O telão (<code>/dashboard/</code>) mostra a frota ao vivo numa TV: máquinas ligadas, alertas abertos, uso médio e um mapa das sedes. Ele só mostra; não manda comandos.</p>
+<figure><img src="../fig/pt/telao.webp" alt="O telão com o placar e o mapa das sedes"><figcaption>O placar, os gráficos e o mapa das sedes.</figcaption></figure>
+<ul>
+  <li>Escolha o período no alto. As abas mostram <strong>Visão geral</strong>, <strong>Hardware</strong>, <strong>Editores</strong> e <strong>Disco</strong>.</li>
+  <li>Clique numa sede do mapa para ver as máquinas dela.</li>
+  <li>Abra o telão com a sua sessão, ou com o link de <a href="#chaves">Compartilhar dashboard</a>.</li>
+</ul>
+</section>
+
+<section id="pessoas">
+<h2>Pessoas e convites</h2>
+<p>A aba <strong>Pessoas</strong> só aparece para a administração. Ela tem os pedidos de imagem e os convites dos donos de laboratório.</p>
+<figure><img src="../fig/pt/pessoas.webp" alt="A aba Pessoas com os pedidos e os convites"><figcaption>Novo convite (1), os pedidos (2) e a lista de convites (3).</figcaption></figure>
+<h3>Emitir um convite</h3>
+<ol>
+  <li>Clique em <strong>Novo convite</strong>.</li>
+  <li>Escreva quem é (o rótulo) e as cotas: imagens, modelos, construções de camada e chaves de serviço.</li>
+  <li>Se quiser, prenda o convite a um modelo e escolha o prazo.</li>
+  <li>Escolha o <strong>perfil</strong>. É o teto das imagens da pessoa: com <strong>Livre</strong>, ela escolhe Livre ou Oficial em cada imagem e pode trocar depois; com <strong>Oficial</strong>, todas as imagens dela são Oficiais.</li>
+  <li>Clique em <strong>Gerar código</strong> e mande o código à pessoa, com os links do console e da criação de imagem.</li>
+</ol>
+<h3>Pedidos</h3>
+<p>Quem pede uma imagem sem código aparece em <strong>Pedidos</strong>. Responda com <strong>Emitir convite</strong>, <strong>Criar a imagem</strong> ou <strong>Recusar</strong>.</p>
+<h3>A página da pessoa</h3>
+<p>Clique numa linha para ver o código, mudar o convite e as cotas, ver o uso, <strong>Suspender</strong> o acesso, <strong>Revogar</strong> o convite ou apagá-lo. Suspender e revogar fecham o console da pessoa sem apagar as imagens dela.</p>
+</section>
+
+<section id="sistema">
+<h2>Sistema</h2>
+<p>A aba <strong>Sistema</strong> só aparece para a administração.</p>
+<ul>
+  <li><strong>Pendrive de boot</strong>: o kernel, a imagem genérica do pendrive e o estado do pendrive de cada imagem.</li>
+  <li><strong>Publicação de arquivos</strong>: o envio das camadas e dos pendrives para o servidor de arquivos.</li>
+  <li><strong>Auditoria das credenciais</strong>: quem criou, trocou ou revogou chaves e quem mudou o perfil de uma imagem.</li>
+</ul>
+</section>
+
+<section id="tela-de-bloqueio">
+<h2>Temas da tela de bloqueio</h2>
+<p>A tela de bloqueio cobre a máquina travada e mostra a sede, o lugar, o time e o logotipo. A página <code>/lock/</code> mostra uma prévia de cada tema. O tema é escolhido no campo <strong>Tema da tela de bloqueio</strong> do <a href="#configureitor">configureitor</a>.</p>
+<figure><img src="../fig/pt/tela-de-bloqueio.webp" alt="A prévia dos temas da tela de bloqueio"><figcaption>Os temas disponíveis.</figcaption></figure>
+</section>
+
+<section id="problemas">
+<h2>Problemas comuns</h2>
+<h3>Os campos estão travados no configureitor</h3>
+<p>Leia a etiqueta do campo. Veja <a href="#campos-travados">Campos travados</a> e <a href="#perfil">Perfil Livre e Oficial</a>.</p>
+<h3>Perdi o link da sede</h3>
+<p>Quem cuida da imagem acha os links na página da imagem, seção <strong>Acesso</strong>. Não troque o token só para isso: trocar invalida os links que já foram entregues.</p>
+<h3>Destravei a sala e algumas máquinas continuam travadas</h3>
+<p>Essas máquinas têm pouco espaço na home. Veja <a href="#precontest">Preparar a prova</a>.</p>
+<h3>A máquina não aparece na gestão</h3>
+<p>Olhe a tela da máquina. As telas do boot dizem o problema:</p>
+<table>
+  <tr><th>Tela</th><th>O que fazer</th></tr>
+  <tr><td>NO NETWORK</td><td>A máquina não tem rede. Confira o cabo e o DHCP.</td></tr>
+  <tr><td>NO SERVER</td><td>A rede funciona, mas o servidor não respondeu, ou o certificado foi recusado. Confira se há um proxy ou portal de login na rede.</td></tr>
+  <tr><td>CLOCK</td><td>O relógio da máquina está atrasado (bateria da BIOS gasta) e o servidor não acertou a hora. Acerte a data e a hora na BIOS.</td></tr>
+  <tr><td>LOW RAM</td><td>A máquina tem menos memória que a RAM mínima da sede.</td></tr>
+  <tr><td>LOW DISK</td><td>A home tem menos espaço livre que o mínimo para a prova. O boot continua depois de 30 segundos, mas a máquina não destrava com a sala.</td></tr>
+  <tr><td>NO HOME</td><td>Não há espaço no disco para criar a home do time. Libere espaço (21 GB) ou use outra máquina.</td></tr>
+</table>
+<p>A página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> da wiki explica o espaço em disco que cada máquina precisa.</p>
+<h3>O papel de parede não troca</h3>
+<p>A organização o definiu para esta imagem ou para o modelo. Só a administração o troca.</p>
+</section>
+</main>
+</div>
+<script>
+// a troca de idioma leva a seção em que a pessoa estava
+for (const a of document.querySelectorAll(".idiomas a")) {
+  a.addEventListener("click", () => { a.href = a.getAttribute("href").split("#")[0] + location.hash; });
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // Criar imagem por auto-atendimento: com código de convite (cria na hora) ou
 // sem código (envia um pedido para a administração aprovar).
 import * as api from "/common/api.js";
+import { montarAjuda } from "/common/ajuda.js";
 import { init, t, apply } from "/common/i18n.js";
 import { usbBlock } from "/common/usb.js";
 
@@ -176,6 +177,7 @@ function tab(which) {
 
 async function main() {
   await init($("#lang"));
+  montarAjuda("criar");
   await loadTemplates();
   $("#tab_code").onclick = () => tab("code");
   $("#tab_req").onclick = () => tab("req");

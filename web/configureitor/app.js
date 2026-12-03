@@ -1,5 +1,6 @@
 // Configureitor — ajustes offline da imagem (valem no próximo boot).
 import * as api from "/common/api.js";
+import { montarAjuda } from "/common/ajuda.js";
 import { init, t, tr, apply } from "/common/i18n.js";
 import { usbBlock } from "/common/usb.js";
 import { esc } from "/common/ui.js";
@@ -324,6 +325,7 @@ async function uploadWallpaper() {
 
 async function main() {
   await init($("#lang"));
+  montarAjuda("configureitor");
   if (!api.imageId) {
     $("#form").innerHTML = `<p class="muted">${t("no_token")}</p>`;
     $("#gohot").remove();

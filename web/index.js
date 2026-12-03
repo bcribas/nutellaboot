@@ -2,6 +2,7 @@
 // administração, documentação). Guarda o último id/token no navegador para
 // não obrigar a colar de novo.
 import * as api from "/common/api.js";
+import { montarAjuda } from "/common/ajuda.js";
 import { apararColagem, ligarOlho } from "/common/chave.js";
 import { init, t, apply, currentLang } from "/common/i18n.js";
 
@@ -124,6 +125,7 @@ async function entrarAdmin(ev) {
 
 async function main() {
   await init($("#lang"));
+  montarAjuda("inicio");
 
   // restaura o último coordenador
   try {

@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""nb3-manual-figuras — tira as figuras do manual (web/manual/fig/<idioma>/).
+
+Sobe um servidor de teste com dados de MENTIRA (uma sede da maratona, o
+laboratório de um sub-admin, times, máquinas com telemetria, alertas), abre um
+Firefox sem tela pelo Marionette e fotografa cada tela nos três idiomas. Nenhum
+dado real entra numa figura: o manual é público.
+
+Rode de novo sempre que uma tela mudar; as figuras são sobrescritas.
+
+    tools/nb3-manual-figuras                    # todas, nos três idiomas
+    tools/nb3-manual-figuras --so hotconfig     # só as que têm "hotconfig" no nome
+    tools/nb3-manual-figuras --idiomas pt       # só português
+    tools/nb3-manual-figuras --manter           # deixa o servidor no ar no fim
+
+O servidor sobe em 127.0.0.1:--porta (padrão 8890) com os dados num diretório
+temporário (ou --dados). A porta precisa estar livre.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+VENV_PY = REPO / ".venv" / "bin" / "python3"
+if VENV_PY.exists() and Path(sys.prefix).resolve() != (REPO / ".venv").resolve():
+    os.execv(str(VENV_PY), [str(VENV_PY), __file__, *sys.argv[1:]])
+sys.path.insert(0, str(REPO / "tools"))
+
+import httpx  # noqa: E402
+from marionette import Firefox  # noqa: E402
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+SAIDA = REPO / "web" / "manual" / "fig"
+IDIOMAS = ("pt", "en", "es")
+ACEITA = {"pt": "pt-BR", "en": "en-US", "es": "es-ES"}
+LOCALE = {"pt": "pt_BR.UTF-8", "en": "en_US.UTF-8", "es": "es_ES.UTF-8"}
+
+SEDE = "26xxexemplo"
+LAB = "lab-exemplo"
+LAB_LIVRE = "lab-aulas"
+MODELO = "maratona2026"
+MODELO_LAB = "lab-exemplo-base"
+
+
+# --- o servidor de teste -------------------------------------------------------
+
+
+class Servidor:
+    def __init__(self, porta: int, dados: Path):
+        self.porta = porta
+        self.dados = dados
+        self.url = f"http://localhost:{porta}"
+        dados.mkdir(parents=True, exist_ok=True)
+        # o pendrive de verdade são 400 MB por sede e precisa da base: aqui não
+        (dados / "server.json").write_text(json.dumps({"usb": {"auto_generate": False}}))
+        env = {**os.environ, "NB3_DATA_ROOT": str(dados), "NB3_PORT": str(porta), "NB3_BASE_URL": self.url}
+        saida = subprocess.run([str(REPO / "tools" / "nb3-init")], env=env, capture_output=True, text=True)
+        achada = re.search(r"nb3a_[0-9a-f]+", saida.stdout)
+        if not achada:
+            sys.exit(f"nb3-init não emitiu a chave:\n{saida.stdout}\n{saida.stderr}")
+        self.chave = achada.group(0)
+        self.proc = subprocess.Popen(
+            [str(REPO / "tools" / "nb3-dev")],
+            env=env,
+            stdout=open(dados / "servidor.log", "w"),
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        fim = time.time() + 60
+        while time.time() < fim:
+            try:
+                if httpx.get(f"{self.url}/api/v1/health", timeout=2).status_code == 200:
+                    return
+            except httpx.HTTPError:
+                pass
+            if self.proc.poll() is not None:
+                sys.exit(f"o servidor saiu; veja {dados / 'servidor.log'}")
+            time.sleep(0.3)
+        sys.exit("o servidor não respondeu em 60 s")
+
+    def parar(self) -> None:
+        try:
+            os.killpg(self.proc.pid, signal.SIGTERM)
+            self.proc.wait(timeout=15)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            pass
+
+
+# --- os dados de mentira -------------------------------------------------------
+
+TIMES = [
+    ("t01", "Bits e Bytes", "uex", "Universidade Exemplo", "A01"),
+    ("t02", "Os Recursivos", "uex", "Universidade Exemplo", "A02"),
+    ("t03", "Ponteiro Nulo", "ifx", "Instituto Federal Exemplo", "A03"),
+    ("t04", "Grafos ao Vento", "ifx", "Instituto Federal Exemplo", "A04"),
+    ("t05", "Dois Pontos", "fte", "Faculdade de Tecnologia Exemplo", "A05"),
+    ("t06", "Busca Binária", "fte", "Faculdade de Tecnologia Exemplo", "A06"),
+    ("t07", "Overflow", "ucx", "Universidade Católica Exemplo", "A07"),
+    ("t08", "Hello World", "ucx", "Universidade Católica Exemplo", "A08"),
+]
+CORES = {"uex": "#1f6feb", "ifx": "#2da44e", "fte": "#bf8700", "ucx": "#a371f7"}
+
+
+def mac(n: int, sala: int = 0) -> str:
+    return f"52-54-00-00-{sala:02x}-{n:02x}"
+
+
+def logo_png(sigla: str, cor: str) -> bytes:
+    img = Image.new("RGB", (240, 240), cor)
+    d = ImageDraw.Draw(img)
+    try:
+        fonte = ImageFont.truetype("DejaVuSans-Bold.ttf", 96)
+    except OSError:
+        fonte = ImageFont.load_default()
+    d.text((120, 120), sigla.upper(), fill="white", font=fonte, anchor="mm")
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def status(n: int, *, livre_mb: int = 18000, editores=(), monitores: int = 1, mem: int = 31, imagem: str = SEDE) -> dict:
+    agora = int(time.time())
+    return {
+        "agent_version": "2026.12.1",
+        "capabilities": ["psi", "oom", "monitors"],
+        "t_agent": agora,
+        "hwinfo": {
+            "processor": "Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz",
+            "cores": 6,
+            "memtotal_mb": 15872,
+            "image": imagem,
+            "mac": mac(n),
+            "hostname": "maratona",
+            "product_name": "Exemplo 3000",
+            "product_vendor": "EXEMPLO",
+            "monitors": monitores,
+            "monitor_outputs": ["HDMI-1", "DP-1"][:monitores],
+            "uptime_s": 3600 + n * 60,
+            "last_boot": agora - 3600 - n * 60,
+        },
+        "sysresources": {
+            "mem_used_mb": int(15872 * mem / 100),
+            "mem_total_mb": 15872,
+            "mem_pct": mem,
+            "swap_used_mb": 0,
+            "swap_total_mb": 2047,
+            "loadavg": [0.4 + n / 10, 0.3, 0.2],
+            "alerts": [],
+            "psi_mem": 0.0,
+            "psi_cpu": 0.1,
+            "psi_io": 0.0,
+            "oom_kills": 0,
+        },
+        "sysdisk": {
+            "home_used_mb": 20480 - livre_mb,
+            "home_free_mb": livre_mb,
+            "home_pct": int(100 * (20480 - livre_mb) / 20480),
+            "root_free_mb": 2900,
+            "home_kind": "ext4",
+            "home_total_mb": 20480,
+        },
+        "operations": {
+            "firewall": True,
+            "screen_lock": True,
+            "editors": list(editores),
+            "editors_time": {"total": 30 + n, **{e: 20 + n for e in editores}},
+        },
+    }
+
+
+def historico(dados: Path, imagem: str, m: str, n: int, horas: float = 2.5) -> None:
+    """Duas horas e meia de amostras para trás, uma a cada 45 s: sem isso os
+    gráficos da máquina e da sala saem vazios na figura."""
+    import math
+
+    d = dados / "site-images" / imagem / "machines" / m
+    d.mkdir(parents=True, exist_ok=True)
+    agora = int(time.time())
+    linhas = []
+    for i in range(int(horas * 3600 / 45), 0, -1):
+        t = agora - i * 45
+        fase = t / 900 + n
+        mem = int(30 + 12 * math.sin(fase) + (25 if n == 6 and i < 80 else 0))
+        linhas.append(json.dumps({"t": t, "mem": mem, "ld": round(0.6 + 0.5 * abs(math.sin(fase * 1.7)), 2),
+                                  "sw": 0, "hd": 12 if n != 3 else 84, "fw": 1, "psi_mem": 0.0,
+                                  "psi_cpu": round(abs(math.sin(fase)) * 3, 1), "psi_io": 0.0, "oom": 0},
+                                 separators=(",", ":")))
+    (d / "samples.jsonl").write_text("\n".join(linhas) + "\n")
+
+
+def pendrive_pronto(dados: Path, imagens) -> None:
+    """O estado de um pendrive já gerado (o de verdade são 400 MB e precisa da
+    base), para o bloco do pendrive aparecer como numa sede real."""
+    agora = time.time()
+    base = {"status": "done", "size": 419430400, "built_at": agora, "updated_at": agora, "layout": 2,
+            "error": "", "hint": ""}
+    (dados / "usb").mkdir(parents=True, exist_ok=True)
+    (dados / "usb" / "generic.json").write_text(json.dumps(
+        {**base, "file": "nutellaboot-generico.img", "md5": hashlib.md5(b"generico").hexdigest()}))
+    for img in imagens:
+        (dados / "site-images" / img / "usb.json").write_text(json.dumps(
+            {**base, "file": f"{img}.img", "md5": hashlib.md5(img.encode()).hexdigest()}))
+
+
+def semear(srv: Servidor) -> dict:
+    """Monta o cenário pela API, como uma pessoa faria. Devolve as credenciais."""
+    adm = httpx.Client(base_url=srv.url, headers={"Authorization": f"Bearer {srv.chave}"}, timeout=30)
+
+    def ok(r: httpx.Response) -> dict:
+        if r.status_code >= 400:
+            sys.exit(f"{r.request.method} {r.request.url.path}: {r.status_code} {r.text}")
+        return r.json() if r.content else {}
+
+    ok(adm.post("/api/v1/models", json={"name": MODELO, "description": "Maratona Linux 2026", "public": True}))
+    camadas = [
+        ("maratona2026-base.squashfs", "base", 3_900_000_000),
+        ("maratona2026-ferramentas.squashfs", "extra", 820_000_000),
+        ("telemetria-2026.12.1.squashfs", "telemetry", 2_400_000),
+    ]
+    for arq, papel, tam in camadas:
+        md5 = hashlib.md5(arq.encode()).hexdigest()
+        ok(adm.post(f"/api/v1/models/{MODELO}/layers",
+                    json={"file": arq, "md5": md5, "size": tam, "role": papel, "cdn_url": f"https://cdn.exemplo.org/{arq}"}))
+    travas = ["ICPC_AUTOLOGIN", "LANGUAGE", "MINRAM", "DISABLE_FIREWALL", "FIREWALL_ALLOWLIST", "DEFAULTBROWSERURL",
+              "ALLOWUSBMOUNT", "ALLOWVM", "ALLOWNETWORKCHANGE", "LOCK_FALLBACK_PASSWORD", "ROOT_PASSWORD", "MAXMONITORS"]
+    esquema = ok(adm.get(f"/api/v1/models/{MODELO}")).get("schema", {})
+    conhecidos = {f["key"] for f in esquema.get("fields", [])}
+    ok(adm.put(f"/api/v1/models/{MODELO}/schema/locks", json={"locks": {k: True for k in travas if k in conhecidos}}))
+
+    # a sede da maratona (da administração: id começa por dígito)
+    sede = ok(adm.post("/api/v1/site-images", json={"id": SEDE, "fullname": "Sede Exemplo", "model": MODELO}))
+    roster = [{"user_id": u, "name": n, "display_name": n, "organization": {"id": o, "name": on}, "country": "BR", "seat": s}
+              for u, n, o, on, s in TIMES]
+    ok(adm.put(f"/api/v1/site-images/{SEDE}/roster", json={"roster": roster}))
+    for org in CORES:
+        ok(adm.put(f"/api/v1/site-images/{SEDE}/roster/logos/{org}",
+                   files={"file": (f"{org}.png", logo_png(org[:2], CORES[org]), "image/png")}))
+
+    maquina = httpx.Client(base_url=srv.url, headers={"X-NB-Machine-Key": sede["machine_key"]}, timeout=30)
+    perfis = {
+        1: dict(editores=["code"]), 2: dict(editores=["code", "vim"]), 3: dict(livre_mb=3100),
+        4: dict(editores=["clion"]), 5: dict(monitores=2), 6: dict(editores=["code"], mem=64),
+        7: dict(), 8: dict(editores=["geany"]), 9: dict(), 10: dict(),
+    }
+    for n, kw in perfis.items():
+        m = mac(n)
+        historico(srv.dados, SEDE, m, n)
+        ok(maquina.post(f"/api/v1/site-images/{SEDE}/machines/{m}/status", json=status(n, **kw)))
+    for n, (u, *_rest) in enumerate(TIMES, start=1):
+        m = mac(n)
+        ok(adm.put(f"/api/v1/site-images/{SEDE}/machines/{m}/binding", json={"user_id": u}))
+    for n in (9, 10):
+        m = mac(n)
+        ok(adm.post(f"/api/v1/site-images/{SEDE}/machines/{m}/lock"))
+
+    # o laboratório de um sub-admin: convite Livre, uma imagem Oficial (a do
+    # caso que motivou a seção "Perfil") e uma Livre
+    conv = ok(adm.post("/api/v1/invites", json={"label": "Laboratório Exemplo", "note": "Universidade Exemplo",
+                                                "max_images": 5, "unlocked": True}))["invites"][0]["code"]
+    sub = httpx.Client(base_url=srv.url, headers={"Authorization": f"Bearer {conv}"}, timeout=30)
+    lab = ok(sub.post("/api/v1/site-images", json={"id": LAB, "fullname": "Laboratório de Exemplo", "model": MODELO, "unlocked": False}))
+    ok(sub.post("/api/v1/site-images", json={"id": LAB_LIVRE, "fullname": "Sala de Aulas", "model": MODELO, "unlocked": True}))
+    maq_lab = httpx.Client(base_url=srv.url, headers={"X-NB-Machine-Key": lab["machine_key"]}, timeout=30)
+    for n in range(1, 7):
+        m = mac(n, 1)
+        historico(srv.dados, LAB, m, n)
+        ok(maq_lab.post(f"/api/v1/site-images/{LAB}/machines/{m}/status",
+                        json=status(n, editores=["code"] if n % 2 else [], imagem=LAB)))
+
+    ok(httpx.post(f"{srv.url}/api/v1/public/requests", timeout=30, json={
+        "wanted_name": "lab-robotica", "contact": "coordenacao@exemplo.org",
+        "note": "Laboratório de robótica, 20 máquinas, aulas de programação."}))
+    pendrive_pronto(srv.dados, [SEDE, LAB, LAB_LIVRE])
+    ok(adm.put("/api/v1/labs/view", json={"mode": "all"}))  # a frota da figura mostra as três
+    tel = ok(adm.post("/api/v1/service-keys", json={"name": "telao-exemplo", "scopes": ["labs:read"], "images": ["*"]}))
+    return {
+        "admin": srv.chave,
+        "convite": conv,
+        "token_sede": sede["token"],
+        "token_lab": lab["token"],
+        "telao": tel["key"],
+    }
+
+
+# --- as figuras ----------------------------------------------------------------
+#
+# Cada figura: `nome`, `quem` (admin, sub ou token da sede/lab), `url`, o que
+# esperar, o que fazer antes (`antes`, JS), o recorte (`recorte`, seletor; sem
+# ele, a janela) e as marcas numeradas (`marcas`: [(seletor, n)]), que o texto
+# do manual cita como (1), (2)...
+
+FIGURAS: list[dict] = []
+
+
+def figura(nome, quem, url, esperar, recorte=None, antes=None, marcas=(), largura=1280, altura=860):
+    FIGURAS.append(dict(nome=nome, quem=quem, url=url, esperar=esperar, recorte=recorte, antes=antes,
+                        marcas=list(marcas), largura=largura, altura=altura))
+
+
+# --- a lista (a ordem agrupa por quem entra, para não trocar de sessão à toa) ---
+
+# Sem sessão (o link da sede leva o token na URL)
+SEL_TODAS = "document.querySelector('#selall').click();"
+DUPLO = ("const c = document.querySelector('.mcard[data-mac=\"%s\"]');"
+         "c.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 2}));")
+ROLAR = "document.querySelector('%s').scrollIntoView({block: 'start'}); window.scrollBy(0, -70);"
+
+figura("ajuda", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
+       antes="document.querySelector('.ajuda-botao').click();"
+             "await new Promise((r) => setTimeout(r, 1200));",
+       marcas=[(".ajuda-botao", 1)])
+figura("inicio", "anon", "/", "#coord", marcas=[("#coord", 1), ("#create", 2), ("#admin", 3)])
+figura("entrar", "anon", "/admin/", "#login", recorte="#login", marcas=[("#key", 1), ("#enter", 2)], altura=500)
+figura("criar", "anon", "/criar/", "#pane_code",
+       marcas=[("#tab_code", 1), ("#go_console", 2), ("#cname", 3), ("#ctpl", 4), ("#go", 5)])
+figura("tela-de-bloqueio", "anon", "/lock/", "#themes .theme")
+figura("configureitor", "anon", "/configureitor/?id={lab}&tk={token_lab}", "#form .field",
+       antes=ROLAR % "#locknotice", marcas=[("#locknotice", 1), (".lockmark", 2)])
+figura("configureitor-topo", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#form .field",
+       marcas=[("#gohot", 1), ("#wallcard", 2), ("#form", 3)])
+figura("pendrive", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#usbcard .usb table", recorte="#usbcard")
+figura("hotconfig", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
+       marcas=[("#views", 1), ("#alertbar .arow", 2), ("#filters", 3), ("#actionbar", 4),
+               ('.mcard[data-mac="52-54-00-00-00-03"]', 5), ('.mcard[data-mac="52-54-00-00-00-09"]', 6)])
+figura("precontest", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
+       antes=SEL_TODAS + "document.querySelector('#actionbar [data-cmd=precontest]').click();",
+       recorte=".confirma .cbox")
+figura("detalhe-maquina", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
+       antes=DUPLO % "52-54-00-00-00-06" + "await new Promise((r) => setTimeout(r, 1500));",
+       recorte=".detail > div")
+figura("times", "anon", "/hotconfig/?id={sede}&tk={token_sede}#times", "#ros_table table")
+figura("sala", "anon", "/hotconfig/?id={sede}&tk={token_sede}#sala", "#pane_sala",
+       antes="await new Promise((r) => setTimeout(r, 1500));")
+figura("alertas", "anon", "/hotconfig/?id={sede}&tk={token_sede}#alertas", "#al_hist table")
+
+# Sub-administração (o código de convite abre a sessão)
+figura("console-sub", "sub", "/admin/#imagens", "#vista[data-pronto='1']",
+       marcas=[("#abas", 1), ("#cota", 2), ("#vista .cabecalho .acoes button", 3), ("#vista tr.clicavel", 4)])
+figura("nova-imagem", "sub", "/admin/#imagens", "#vista[data-pronto='1']",
+       antes="document.querySelector('#vista .cabecalho .acoes button').click();"
+             "await new Promise((r) => setTimeout(r, 400));",
+       recorte="dialog.dlg[open]", marcas=[("dialog[open] [name=perfil]", 1)])
+figura("perfil", "sub", "/admin/#imagens/{lab}", "#vista[data-pronto='1'] #s-geral", recorte="#s-geral",
+       marcas=[("#s-geral label.fld:nth-of-type(3) select", 1), ("#s-geral .actions button", 2)])
+figura("imagem", "sub", "/admin/#imagens/{lab}", "#vista[data-pronto='1'] #s-geral",
+       marcas=[("#vista .cabecalho .acoes", 1), ("#s-geral", 2)])
+figura("acesso", "sub", "/admin/#imagens/{lab}/acesso", "#vista[data-pronto='1'] #s-acesso", recorte="#s-acesso")
+
+# Administração
+figura("modelo-formulario", "admin", "/admin/#modelos/{modelo}", "#vista[data-pronto='1'] #s-formulario",
+       antes=ROLAR % "#s-formulario", marcas=[("#s-formulario input[type=checkbox]", 1)])
+figura("modelos", "admin", "/admin/#modelos/{modelo}", "#vista[data-pronto='1'] #s-camadas",
+       marcas=[("#s-geral", 1), ("#s-camadas", 2)])
+figura("chaves", "admin", "/admin/#chaves", "#vista[data-pronto='1'] #s-servico",
+       antes=ROLAR % "#s-servico")
+figura("pessoas", "admin", "/admin/#pessoas", "#vista[data-pronto='1']",
+       marcas=[("#vista .cabecalho .acoes button", 1), ("#s-pedidos", 2), ("#s-lista", 3)])
+figura("frota", "admin", "/laboratorios/", "#sites tr.sede",
+       marcas=[("#filters", 1), ("#visao", 2), ("#sites", 3)])
+figura("telao", "admin", "/dashboard/", "#mapa .sede", antes="await new Promise((r) => setTimeout(r, 1500));")
+
+
+MARCAR = """
+for (const m of document.querySelectorAll('.nb3-marca')) m.remove();
+for (const [sel, n] of arguments[0]) {
+  const alvo = document.querySelector(sel);
+  if (!alvo) continue;
+  const r = alvo.getBoundingClientRect();
+  const b = document.createElement('span');
+  b.className = 'nb3-marca';
+  b.textContent = String(n);
+  b.style.cssText = 'position:absolute;z-index:99999;width:24px;height:24px;border-radius:50%;'
+    + 'background:#f4791f;color:#1a1005;font:700 14px/24px system-ui;text-align:center;'
+    + 'box-shadow:0 0 0 2px #10131a;pointer-events:none;'
+    + `left:${Math.max(0, r.left + window.scrollX - 10)}px;top:${Math.max(0, r.top + window.scrollY - 10)}px`;
+  document.body.append(b);
+}
+"""
+
+
+def entrar(ff: Firefox, base: str, chave: str | None) -> None:
+    """Abre a sessão do console com a chave (ou o código de convite)."""
+    ff.abrir(f"{base}/admin/")
+    ff.js_async(
+        "const fim = arguments[arguments.length - 1];"
+        "fetch('/api/v1/session', {method: 'DELETE', headers: {'X-NB-Console': '1'}})"
+        ".catch(() => 0).then(() => arguments[0] ? fetch('/api/v1/session', {method: 'POST',"
+        " headers: {'Content-Type': 'application/json', 'X-NB-Console': '1'},"
+        " body: JSON.stringify({key: arguments[0]})}) : 0).then(() => fim(true), () => fim(false));",
+        chave,
+    )
+    # /admin/ -> /admin/#aba é navegação no mesmo documento: sem sair da página,
+    # a tela não relê a sessão
+    ff.abrir("about:blank")
+
+
+def salvar(png: bytes, destino: Path) -> int:
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.open(io.BytesIO(png)).convert("RGB")
+    img.save(destino, "WEBP", lossless=True, method=6)
+    return destino.stat().st_size
+
+
+def fotografar(srv: Servidor, cred: dict, idiomas, filtro: str | None) -> None:
+    for idioma in idiomas:
+        # um Firefox por idioma: o formato de data e hora vem do locale do processo
+        ff = Firefox(porta=2828 + (srv.porta % 1000), idioma=ACEITA[idioma], locale_so=LOCALE[idioma])
+        try:
+            ff.abrir(f"{srv.url}/")
+            ff.js("localStorage.setItem('nb3-lang', arguments[0]);", idioma)
+            quem_atual = None
+            for f in FIGURAS:
+                if filtro and filtro not in f["nome"]:
+                    continue
+                quem = f["quem"]
+                if quem != quem_atual and quem in ("admin", "sub", "anon"):
+                    entrar(ff, srv.url, {"admin": cred["admin"], "sub": cred["convite"]}.get(quem))
+                quem_atual = quem
+                ff.comando("WebDriver:SetWindowRect", {"width": f["largura"], "height": f["altura"]})
+                url = f["url"].format(**cred, sede=SEDE, lab=LAB, lab_livre=LAB_LIVRE, modelo=MODELO)
+                ff.abrir("about:blank")  # cada figura parte de uma página nova
+                ff.abrir(f"{srv.url}{url}")
+                ff.esperar(f["esperar"])
+                if f["antes"]:
+                    ff.js_async(
+                        "const fim = arguments[arguments.length - 1];"
+                        f"(async () => {{ {f['antes']} }})().then(() => fim(true), (e) => fim(String(e)));"
+                    )
+                time.sleep(0.6)
+                ff.js(MARCAR, f["marcas"])
+                time.sleep(0.2)
+                tam = salvar(ff.foto(f["recorte"]), SAIDA / idioma / f"{f['nome']}.webp")
+                print(f"  {idioma}/{f['nome']}.webp  {tam // 1024} kB")
+        finally:
+            ff.fechar()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--porta", type=int, default=8890)
+    ap.add_argument("--dados", type=Path, help="diretório dos dados de mentira (padrão: temporário)")
+    ap.add_argument("--idiomas", default=",".join(IDIOMAS))
+    ap.add_argument("--so", help="só as figuras com este texto no nome")
+    ap.add_argument("--manter", action="store_true", help="deixa o servidor no ar no fim")
+    args = ap.parse_args()
+
+    temporario = args.dados is None
+    dados = args.dados or Path(tempfile.mkdtemp(prefix="nb3-manual-"))
+    srv = Servidor(args.porta, dados)
+    try:
+        cred = semear(srv)
+        print(f"servidor de mentira em {srv.url} (dados em {dados})")
+        fotografar(srv, cred, [i for i in args.idiomas.split(",") if i in IDIOMAS], args.so)
+        if args.manter:
+            print("--manter: o servidor continua no ar. Credenciais:")
+            print(json.dumps(cred, indent=2))
+            input("Enter para parar... ")
+    finally:
+        srv.parar()
+        if temporario and not args.manter:
+            shutil.rmtree(dados, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

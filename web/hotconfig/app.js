@@ -2,6 +2,7 @@
 // em massa. O hotconfig do nb2 recarregava a lista inteira por polling manual
 // (0/1/5/10 min) — aqui o servidor empurra as mudanças.
 import * as api from "/common/api.js";
+import { ajudaMudou, montarAjuda } from "/common/ajuda.js";
 import { init, t, apply, currentLang } from "/common/i18n.js";
 import { esc } from "/common/ui.js";
 import { graficoTempo } from "./grafico.js";
@@ -179,7 +180,12 @@ function mostrarVisao(nome) {
   if (nome === "sala") sala.carregarSala();
   if (nome === "alertas") alertas.carregarHistorico();
   if (location.hash !== `#${nome}`) history.replaceState(null, "", `#${nome}`);
+  ajudaMudou();
 }
+
+// a seção do manual que o "?" abre: a da visão, ou a do detalhe aberto
+const AJUDA = { maquinas: "hotconfig", times: "times", sala: "sala", alertas: "alertas" };
+const ajudaAtual = () => (document.querySelector(".detail") ? "detalhe-maquina" : AJUDA[visao] || "hotconfig");
 
 function matches(m) {
   const q = $("#search").value.trim().toLowerCase();
@@ -287,6 +293,11 @@ const ACK_LABEL = { done: "ack_done", error: "ack_error", failed: "ack_failed", 
 function showDetail(m, abrirNaAba) {
   const box = document.createElement("div");
   box.className = "detail";
+  // o painel de ajuda aberto acompanha: mostra o detalhe enquanto ele existe
+  const fecharDetalhe = () => {
+    box.remove();
+    ajudaMudou();
+  };
   const inner = document.createElement("div");
   inner.innerHTML = `
     <h2>${esc(teamLabel(m) || t("no_team"))} <span class="mono muted">${esc(m.mac)}</span></h2>`;
@@ -379,7 +390,7 @@ function showDetail(m, abrirNaAba) {
   };
 
   const recarregaEFecha = () => {
-    box.remove();
+    fecharDetalhe();
     loadAll();
   };
   const mostrarTime = () => abaTime(m, painel, recarregaEFecha);
@@ -460,14 +471,14 @@ function showDetail(m, abrirNaAba) {
 
   const close = document.createElement("button");
   close.textContent = t("close");
-  close.onclick = () => box.remove();
+  close.onclick = () => fecharDetalhe();
   const lockBtn = document.createElement("button");
   lockBtn.className = "primary";
   lockBtn.textContent = m.lock?.locked ? t("unlock_screen") : t("lock_screen");
   lockBtn.onclick = async () => {
     const verb = m.lock?.locked ? "unlock" : "lock";
     await api.post(`/api/v1/site-images/${api.imageId}/machines/${m.mac}/${verb}`);
-    box.remove();
+    fecharDetalhe();
     loadAll();
   };
   const actions = document.createElement("div");
@@ -476,8 +487,9 @@ function showDetail(m, abrirNaAba) {
   actions.append(lockBtn, close);
   inner.appendChild(actions);
   box.appendChild(inner);
-  box.onclick = (e) => e.target === box && box.remove();
+  box.onclick = (e) => e.target === box && fecharDetalhe();
   document.body.appendChild(box);
+  ajudaMudou();
 }
 
 // O servidor recusa comando que contradiz um campo travado no modelo — o
@@ -675,6 +687,7 @@ function renderFilters() {
 
 async function main() {
   await init($("#lang"));
+  montarAjuda(ajudaAtual);
   if (!api.imageId) {
     $("#empty").textContent = t("no_token");
     $("#goconfig").remove();

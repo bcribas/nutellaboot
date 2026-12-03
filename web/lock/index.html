@@ -30,6 +30,7 @@
 </main>
 <script type="module">
 import { init } from "/common/i18n.js";
+import { montarAjuda } from "/common/ajuda.js";
 
 const TEMAS = [
   { id: "classico", nome: "Clássico" },
@@ -46,6 +47,7 @@ const DEMO = encodeURIComponent(JSON.stringify({
 }));
 
 await init(document.querySelector("#lang"));
+montarAjuda("tela-de-bloqueio");
 
 const box = document.querySelector("#themes");
 for (const tema of TEMAS) {

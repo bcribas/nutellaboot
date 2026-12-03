@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de NutellaBoot 3</title>
+<link rel="icon" href="/common/favicon.png">
+<link rel="stylesheet" href="../manual.css">
+</head>
+<body>
+<header class="mtopo">
+  <a class="marca" href="/">NutellaBoot 3</a>
+  <span class="msub">Manual</span>
+  <span class="espaco"></span>
+  <nav class="idiomas"><a href="../pt/">PT</a><a href="../en/">EN</a><a class="on" href="../es/">ES</a></nav>
+</header>
+<div class="mcorpo">
+<nav class="indice" aria-label="Índice">
+  <ol>
+    <li><a href="#inicio">Visión general</a></li>
+    <li><a href="#entrar">Entrar</a></li>
+    <li><a href="#criar">Crear una imagen con código</a></li>
+    <li>Coordinación de la sede
+      <ol>
+        <li><a href="#configureitor">Configurar la imagen</a></li>
+        <li><a href="#pendrive">Memoria USB de arranque</a></li>
+        <li><a href="#hotconfig">Gestionar las máquinas</a></li>
+        <li><a href="#precontest">Preparar la prueba</a></li>
+        <li><a href="#detalhe-maquina">Detalle de una máquina</a></li>
+        <li><a href="#times">Equipos y logotipos</a></li>
+        <li><a href="#sala">La sala en un gráfico</a></li>
+        <li><a href="#alertas">Alertas</a></li>
+      </ol>
+    </li>
+    <li>Laboratorio propio
+      <ol>
+        <li><a href="#console">La consola</a></li>
+        <li><a href="#imagens">Imágenes</a></li>
+        <li><a href="#perfil">Perfil Libre y Oficial</a></li>
+        <li><a href="#imagem">Página de la imagen</a></li>
+        <li><a href="#modelos">Modelos</a></li>
+        <li><a href="#modelo">Página del modelo</a></li>
+        <li><a href="#camadas">Capas</a></li>
+        <li><a href="#chaves">Claves de servicio</a></li>
+        <li><a href="#frota">Flota</a></li>
+        <li><a href="#telao">Pantalla grande</a></li>
+      </ol>
+    </li>
+    <li>Administración
+      <ol>
+        <li><a href="#pessoas">Personas e invitaciones</a></li>
+        <li><a href="#sistema">Sistema</a></li>
+      </ol>
+    </li>
+    <li><a href="#tela-de-bloqueio">Temas de la pantalla de bloqueo</a></li>
+    <li><a href="#problemas">Problemas comunes</a></li>
+  </ol>
+</nav>
+<main>
+<h1>Manual de NutellaBoot 3</h1>
+
+<section id="inicio">
+<h2>Visión general</h2>
+<p>NutellaBoot 3 entrega Maratona Linux a las máquinas de una sala. Cada máquina arranca con una memoria USB, descarga el sistema desde este servidor, aplica la configuración de la sala y envía la telemetría (memoria, disco, editores en uso, alertas). En las pantallas web, usted configura la sala, sigue las máquinas y prepara la prueba.</p>
+<h3>Las palabras de este manual</h3>
+<table>
+  <tr><th>Palabra</th><th>Qué es</th></tr>
+  <tr><td>Imagen</td><td>Una sala o sede: las máquinas que arrancan con la misma memoria USB y la misma configuración. Toda imagen tiene un identificador, por ejemplo <code>26brsp01</code> o <code>lab-exemplo</code>.</td></tr>
+  <tr><td>Modelo</td><td>El sistema que usa la imagen (las capas) y el formulario de configuración, con los valores predeterminados y los candados.</td></tr>
+  <tr><td>Capa</td><td>Un archivo del sistema (squashfs) que la máquina descarga: la base, la telemetría y paquetes extra.</td></tr>
+  <tr><td>Perfil</td><td><strong>Oficial</strong>: los campos con candado en el modelo quedan bloqueados. <strong>Libre</strong>: quien cuida la imagen edita todo. Vea <a href="#perfil">Perfil Libre y Oficial</a>.</td></tr>
+  <tr><td>Memoria USB de arranque</td><td>La memoria USB que hace arrancar la máquina por la red. Una sola memoria USB sirve para todas las máquinas de la sala.</td></tr>
+</table>
+<h3>Quién usa qué</h3>
+<table>
+  <tr><th>Rol</th><th>Credencial</th><th>Pantallas</th></tr>
+  <tr><td>Coordinación de la sede</td><td>El enlace de la sede, con el token <code>nb3i_…</code></td><td>Configurar la imagen y Gestionar las máquinas</td></tr>
+  <tr><td>Dueño de laboratorio (sub-administración)</td><td>Código de invitación <code>NB3-XXXX-XXXX-XXXX</code></td><td>La consola <code>/admin/</code>, solo con sus imágenes, la Flota y la Pantalla grande</td></tr>
+  <tr><td>Administración de la maratón</td><td>Clave de administración <code>nb3a_…</code></td><td>Todo, incluso Personas y Sistema</td></tr>
+  <tr><td>Juez (MOJ) y pantalla grande compartida</td><td>Clave de servicio <code>nb3s_…</code></td><td>La API y el enlace de la pantalla grande</td></tr>
+</table>
+<h3>El botón de ayuda</h3>
+<p>Toda pantalla tiene un botón <strong>?</strong> arriba, junto al idioma. Este botón abre al costado la parte de este manual que habla de la pantalla en la que usted está. El enlace <strong>Abrir en el manual</strong> abre el manual completo.</p>
+<figure><img src="../fig/es/ajuda.webp" alt="La pantalla de gestión con el panel de ayuda abierto a la derecha"><figcaption>El botón de ayuda (1) y el panel con la parte del manual.</figcaption></figure>
+</section>
+
+<section id="entrar">
+<h2>Entrar</h2>
+<p>La página inicial del servidor tiene un recuadro para cada rol.</p>
+<figure><img src="../fig/es/inicio.webp" alt="La página inicial con los recuadros de coordinación, creación de imagen y administración"><figcaption>La página inicial.</figcaption></figure>
+<ol>
+  <li><strong>Soy coordinador de sede (1).</strong> Escriba el identificador y el token de la imagen. Cuando los dos son correctos, los botones <strong>Configurar la imagen</strong> y <strong>Gestionar las máquinas</strong> quedan disponibles. También puede abrir directamente el enlace que recibió de la administración: este enlace ya lleva el identificador y el token.</li>
+  <li><strong>Quiero mi propia imagen (2).</strong> Abre la creación de imagen con código de invitación. Vea <a href="#criar">Crear una imagen con código</a>.</li>
+  <li><strong>Soy de la administración (3).</strong> Escriba la clave de administración o su código de invitación y haga clic en <strong>Entrar en la administración</strong>. La sesión vale 30 días desde el último uso. La clave no queda guardada en la página.</li>
+</ol>
+<p>La pantalla <code>/admin/</code> pide la misma clave cuando no hay sesión:</p>
+<figure><img src="../fig/es/entrar.webp" alt="El formulario de entrada de la consola"><figcaption>Escriba la clave o el código (1) y haga clic en Entrar (2).</figcaption></figure>
+<p class="nota">El token, el código de invitación y las claves son contraseñas. No los ponga en lugares públicos. Quien tiene el enlace de la sede puede cambiar la configuración y enviar comandos a las máquinas.</p>
+</section>
+
+<section id="criar">
+<h2>Crear una imagen con código de invitación</h2>
+<p>Con un código de invitación, usted crea la imagen de su laboratorio sin esperar a la administración. Abra <code>/criar/</code> o haga clic en <strong>Crear mi imagen</strong> en la página inicial.</p>
+<figure><img src="../fig/es/criar.webp" alt="La pantalla de creación de imagen"><figcaption>La creación de imagen con código.</figcaption></figure>
+<ol>
+  <li>En la pestaña <strong>Tengo un código de invitación (1)</strong>, escriba el código.</li>
+  <li>Si ya creó una imagen antes, haga clic en <strong>Entrar en mi consola (2)</strong> para gestionar las imágenes que ya existen.</li>
+  <li>Para crear otra, escriba el identificador (3). Use letras minúsculas, números, punto y guion. Los nombres que empiezan con un número son de la administración de la maratón.</li>
+  <li>Elija el modelo base (4) y haga clic en <strong>Crear imagen (5)</strong>.</li>
+  <li>Guarde los datos que aparecen: el token, las claves y los dos enlaces. También los encuentra después en la consola, en la sección <strong>Acceso</strong> de la <a href="#imagem">página de la imagen</a>.</li>
+  <li>Prepare la <a href="#pendrive">memoria USB de arranque</a> y ajuste la <a href="#configureitor">configuración</a>.</li>
+</ol>
+<p>El perfil de la imagen nueva es el de su invitación: Libre, si la invitación es Libre. Vea <a href="#perfil">Perfil Libre y Oficial</a>.</p>
+<p>Si no tiene código, use la pestaña <strong>No tengo código</strong>: escriba el nombre que quiere, su contacto y para qué la va a usar. La administración recibe la solicitud y le responde por ese contacto.</p>
+</section>
+
+<section id="configureitor">
+<h2>Configurar la imagen</h2>
+<p>La pantalla <strong>Configurar la imagen</strong> (el configureitor) cambia lo que vale para todas las máquinas de la imagen. Los cambios se aplican en el <strong>próximo arranque</strong> de cada máquina.</p>
+<figure><img src="../fig/es/configureitor-topo.webp" alt="El configureitor con el fondo de pantalla y el formulario"><figcaption>El enlace a la gestión de las máquinas (1), el fondo de pantalla (2) y el formulario (3).</figcaption></figure>
+<h3>Cambiar la configuración</h3>
+<ol>
+  <li>Abra el enlace de configuración de la sede, o haga clic en <strong>Configurar la imagen</strong> en la pantalla de gestión.</li>
+  <li>Cambie los campos. Cada campo tiene una explicación corta debajo del nombre.</li>
+  <li>Haga clic en <strong>Guardar</strong> al final del formulario.</li>
+  <li>Reinicie las máquinas que ya están encendidas, si el cambio tiene que valer ahora.</li>
+</ol>
+<p>Los campos más usados:</p>
+<table>
+  <tr><th>Campo</th><th>Para qué sirve</th></tr>
+  <tr><td>Inicio de sesión automático</td><td>Entra directamente con el usuario <code>icpc</code> al encender la máquina.</td></tr>
+  <tr><td>Limpiar la home en cada arranque</td><td>Borra los archivos del usuario <code>icpc</code> cada vez que la máquina enciende.</td></tr>
+  <tr><td>Zona horaria, Distribuciones de teclado, Idioma de las pantallas</td><td>El reloj y el teclado de las máquinas.</td></tr>
+  <tr><td>RAM mínima, Home libre mínima</td><td>La máquina con menos memoria o menos espacio en la home muestra un aviso en el arranque.</td></tr>
+  <tr><td>Desactivar el cortafuegos, Permitidos en el cortafuegos</td><td>A qué pueden acceder las máquinas en la red durante la prueba.</td></tr>
+  <tr><td>Permitir memorias USB, máquina virtual, cambios de red</td><td>Lo que el equipo puede hacer en la máquina.</td></tr>
+  <tr><td>Monitores permitidos</td><td>Más monitores que este número generan una alerta.</td></tr>
+  <tr><td>Tema de la pantalla de bloqueo</td><td>La apariencia de la pantalla que cubre la máquina bloqueada. Vea <a href="#tela-de-bloqueio">los temas</a>.</td></tr>
+  <tr><td>Sembrar la imagen (P2P), Límite de sembradores</td><td>Las máquinas que acaban de descargar el sistema lo sirven a las otras. Vea <a href="#semeadores">Sembradores</a>.</td></tr>
+</table>
+<h3 id="campos-travados">Campos bloqueados</h3>
+<p>Un campo bloqueado aparece atenuado, con una etiqueta amarilla, y no se puede cambiar. La etiqueta dice quién lo bloquea:</p>
+<figure><img src="../fig/es/configureitor.webp" alt="Campos bloqueados por el perfil Oficial, con el aviso arriba del formulario"><figcaption>El aviso del perfil Oficial (1) y la etiqueta de un campo bloqueado (2).</figcaption></figure>
+<ul>
+  <li><strong>Definido por la organización de la maratón:</strong> la sede es de la maratón, y la organización decide estos campos. Pida el cambio a la administración.</li>
+  <li><strong>Bloqueado por el perfil Oficial:</strong> la imagen es de un laboratorio y tiene el perfil Oficial. El aviso arriba del formulario dice cuántos campos están bloqueados y qué hacer. Quien cuida la imagen cambia el perfil a Libre en la consola. Vea <a href="#perfil">Perfil Libre y Oficial</a>.</li>
+</ul>
+<h3 id="papel-de-parede">Fondo de pantalla</h3>
+<ol>
+  <li>Haga clic en <strong>Elegir archivo</strong> y elija un PNG o JPEG.</li>
+  <li>Haga clic en <strong>Subir</strong>. El archivo queda en el servidor.</li>
+  <li>Para volver al fondo de pantalla predeterminado, haga clic en <strong>Quitar</strong>.</li>
+</ol>
+<p>Si los botones están atenuados, la organización definió el fondo de pantalla y solo la administración lo cambia.</p>
+<h3 id="semeadores">Sembradores</h3>
+<p>Con <strong>Sembrar la imagen (P2P)</strong> activado, las primeras máquinas que descargan el sistema se detienen en el arranque, en la pantalla SEEDING, y sirven el sistema a las otras. Esto alivia la red de la sede cuando toda la sala enciende a la vez. El límite de sembradores dice cuántas máquinas hacen esto al mismo tiempo.</p>
+<p>El recuadro <strong>Sembradores</strong> lista las máquinas que están sembrando ahora. Para liberar una, haga clic en la <strong>×</strong> de la línea: la máquina termina el arranque en un minuto como máximo. En la propia máquina, presionar ENTER en la pantalla SEEDING hace lo mismo.</p>
+</section>
+
+<section id="pendrive">
+<h2>Memoria USB de arranque</h2>
+<p>Las máquinas arrancan con una memoria USB. Grabe la memoria USB una sola vez: la misma memoria USB sirve para todas las máquinas de la sala, y la máquina la libera al principio del arranque.</p>
+<figure><img src="../fig/es/pendrive.webp" alt="El bloque de la memoria USB de arranque con las opciones de descarga"><figcaption>El bloque de la memoria USB, en el configureitor y en la página de la imagen.</figcaption></figure>
+<h3>Forma 1: imagen genérica y el archivo de la sala</h3>
+<ol>
+  <li>Haga clic en <strong>Descargar</strong> en la línea <strong>imagen de la memoria USB</strong>. Esta imagen es la misma para todas las sedes.</li>
+  <li>Haga clic en <strong>Descargar</strong> en la línea <code>nutellaboot.conf</code>. Este archivo tiene el identificador y la clave de su sala.</li>
+  <li>Grabe la imagen en la memoria USB. En Linux:
+    <pre>zcat ARCHIVO.img.gz | sudo dd of=/dev/sdX bs=4M status=progress oflag=sync</pre>
+    Cambie <code>/dev/sdX</code> por la memoria USB. Revise el nombre antes: el comando <code>dd</code> borra el disco que usted indique.</li>
+  <li>Copie el archivo <code>nutellaboot.conf</code> a la memoria USB. La partición es FAT y se abre en cualquier computadora.</li>
+</ol>
+<h3>Forma 2: imagen ya configurada</h3>
+<p>En la línea <strong>imagen ya configurada</strong>, haga clic en <strong>Generar</strong>, espere a que esté lista y haga clic en <strong>Descargar</strong>. Grábela como en la forma 1. No es necesario copiar nada, pero esta memoria USB solo sirve en esta sala.</p>
+<p>Si aparece <strong>Desactualizada</strong>, cambió la clave de arranque, el sistema de arranque o la dirección del servidor: haga clic en <strong>Generar de nuevo</strong> y grabe la memoria USB otra vez.</p>
+<h3>Memoria USB de instalación</h3>
+<p>La <strong>memoria USB de instalación</strong> instala el arranque en el disco de la máquina, para que la máquina encienda sin memoria USB. El menú empieza en el arranque normal. La instalación solo ocurre si alguien la elige y escribe YES.</p>
+<p class="nota">Instalar en el disco completo borra el disco de la máquina.</p>
+<p>El espacio en disco que necesita la máquina está en la página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> de la wiki: 30 GB libres en una partición en el primer arranque y 10 GB libres en la home al inicio de la prueba.</p>
+</section>
+
+<section id="hotconfig">
+<h2>Gestionar las máquinas</h2>
+<p>La pantalla <strong>Gestionar las máquinas</strong> (el hotconfig) muestra las máquinas de la sede en vivo y les envía comandos. Abra el enlace de gestión de la sede, o haga clic en <strong>Gestionar las máquinas</strong> en el configureitor.</p>
+<figure><img src="../fig/es/hotconfig.webp" alt="La pantalla de gestión con la franja de alertas, los filtros, los comandos y las tarjetas de las máquinas"><figcaption>Las vistas (1), la franja de alertas (2), los filtros (3), los comandos (4), una máquina con poco disco (5) y una máquina bloqueada (6).</figcaption></figure>
+<h3>La parte superior de la pantalla</h3>
+<ul>
+  <li>El número de máquinas en línea y el total. El punto verde indica que la pantalla recibe los cambios en vivo.</li>
+  <li>Las vistas (1): <strong>Máquinas</strong>, <a href="#times">Equipos</a>, <a href="#sala">Sala</a> y <a href="#alertas">Alertas</a>.</li>
+  <li><strong>Informe</strong> abre un informe del período en otra pestaña.</li>
+  <li><strong>Activar sonido</strong> reproduce un aviso cuando llega una alerta nueva. Actívelo en la computadora de la coordinación durante la prueba.</li>
+</ul>
+<p>La franja roja (2) muestra las alertas abiertas de todas las máquinas. <strong>Descartar</strong> cierra una alerta después de que alguien revisó la máquina.</p>
+<h3>Las tarjetas</h3>
+<p>Cada tarjeta es una máquina: el lugar y el equipo, la MAC, la memoria, la carga, el cortafuegos y el espacio en la home. El color del borde izquierdo indica el estado:</p>
+<table>
+  <tr><th>Color</th><th>Estado</th></tr>
+  <tr><td>Verde</td><td>En línea, sin problemas.</td></tr>
+  <tr><td>Amarillo</td><td>Sin contacto desde hace poco tiempo (menos de 10 minutos).</td></tr>
+  <tr><td>Gris</td><td>Desconectada.</td></tr>
+  <tr><td>Rojo</td><td>La máquina avisó de un problema de recursos.</td></tr>
+</table>
+<p>El candado 🔒 indica que la pantalla de la máquina está bloqueada (6). El ícono 🔌 y el contorno rojo indican que hay una alerta abierta, por ejemplo una memoria USB conectada. La home en rojo (5) indica que el espacio libre está por debajo del mínimo para la prueba.</p>
+<h3>Elegir máquinas y enviar comandos</h3>
+<ol>
+  <li>Use los filtros (3) para ver solo una parte de la sala: <strong>Encendidas</strong>, <strong>Todas</strong>, <strong>Con dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>En alerta</strong>, <strong>Sin equipo</strong> o <strong>Desconectadas</strong>. La búsqueda encuentra máquinas por la MAC, por el equipo o por el lugar.</li>
+  <li>Haga clic en una tarjeta para seleccionarla, o haga clic en <strong>Seleccionar todas</strong> para seleccionar lo que muestra el filtro.</li>
+  <li>Haga clic en el comando (4). La pantalla pide confirmación.</li>
+</ol>
+<p class="nota">La selección continúa cuando usted cambia de filtro. Haga clic en <strong>Limpiar selección</strong> antes de elegir otro grupo, para que el comando no vaya también a las máquinas que desaparecieron de la pantalla.</p>
+<table>
+  <tr><th>Comando</th><th>Qué hace</th></tr>
+  <tr><td>Bloquear pantalla / Desbloquear pantalla</td><td>Bloquea o desbloquea la pantalla de las máquinas. Vea <a href="#precontest">Preparar la prueba</a>.</td></tr>
+  <tr><td>Limpiar la home</td><td>Borra los archivos del equipo.</td></tr>
+  <tr><td>Activar cortafuegos / Desactivar cortafuegos</td><td>Activa o desactiva el cortafuegos. Si el modelo bloquea el cortafuegos, el botón contrario queda atenuado.</td></tr>
+  <tr><td>Reiniciar conteo de editores</td><td>Reinicia el conteo de tiempo de cada editor.</td></tr>
+  <tr><td>Pre-contest</td><td>Prepara las máquinas para la prueba: limpia la home, bloquea la pantalla, reinicia el conteo de editores y activa el cortafuegos.</td></tr>
+  <tr><td>Reiniciar / Apagar</td><td>Reinicia o apaga las máquinas.</td></tr>
+</table>
+<p>Debajo de los comandos aparece el progreso de cada orden: cuántas máquinas confirmaron, cuántas no respondieron a tiempo y cuántas faltan todavía.</p>
+<p>Haga doble clic en una tarjeta para abrir el <a href="#detalhe-maquina">detalle de la máquina</a>.</p>
+</section>
+
+<section id="precontest">
+<h2>Preparar la prueba</h2>
+<h3>Antes de la prueba</h3>
+<ol>
+  <li>Encienda todas las máquinas de la sala el día anterior. Revise que todas aparecen en la gestión y que ninguna tiene la home en rojo.</li>
+  <li>En la vista <strong>Equipos</strong>, revise que cada máquina tiene el equipo correcto. Vea <a href="#times">Equipos y logotipos</a>.</li>
+  <li>El día de la prueba, haga clic en <strong>Seleccionar todas</strong> y después en <strong>Pre-contest</strong>.</li>
+  <li>Escriba el número de máquinas para confirmar y haga clic en <strong>Confirmar</strong>.</li>
+</ol>
+<figure><img src="../fig/es/precontest.webp" alt="La confirmación del Pre-contest pide el número de máquinas"><figcaption>El Pre-contest borra el trabajo de los equipos: la pantalla pide el número de máquinas para confirmar.</figcaption></figure>
+<h3>Al inicio de la prueba</h3>
+<ol>
+  <li>Haga clic en <strong>Seleccionar todas</strong>.</li>
+  <li>Haga clic en <strong>Desbloquear pantalla</strong> y confirme.</li>
+  <li>Si la pantalla avisa que algunas máquinas siguen bloqueadas por falta de disco en la home, revise esas máquinas.</li>
+</ol>
+<p>Una máquina con menos espacio libre en la home que el mínimo de la sede (normalmente 10 GB) no se desbloquea junto con la sala: el equipo se quedaría sin espacio en medio de la prueba. Para esa máquina:</p>
+<ul>
+  <li>limpie su home (<strong>Limpiar la home</strong>) y espere a que la máquina envíe el espacio nuevo; o</li>
+  <li>pase el equipo a otra máquina; o</li>
+  <li>si usted sabe que la máquina puede empezar así, abra su detalle y haga clic en <strong>Desbloquear pantalla</strong>. El desbloqueo de una sola máquina no revisa el disco.</li>
+</ul>
+</section>
+
+<section id="detalhe-maquina">
+<h2>Detalle de una máquina</h2>
+<p>Haga doble clic en una tarjeta para abrir el detalle.</p>
+<figure><img src="../fig/es/detalhe-maquina.webp" alt="El detalle de una máquina con los gráficos de memoria y carga"><figcaption>El detalle se abre en los gráficos de las últimas 2 horas.</figcaption></figure>
+<table>
+  <tr><th>Pestaña</th><th>Qué muestra</th></tr>
+  <tr><td>Gráficos</td><td>Memoria, espacio en la home, carga y swap en el período elegido (de 30 min a 24 h).</td></tr>
+  <tr><td>Estado ahora</td><td>La última telemetría completa que envió la máquina.</td></tr>
+  <tr><td>Registros</td><td>El registro del sistema de la máquina. <strong>Descargar</strong> guarda el archivo.</td></tr>
+  <tr><td>Equipo</td><td>El equipo de esta máquina: vincular, cambiar o desvincular. Vea <a href="#times">Equipos</a>.</td></tr>
+  <tr><td>Alertas</td><td>Las alertas de la máquina y el botón para descartarlas todas.</td></tr>
+  <tr><td>Órdenes</td><td>Los comandos que ejecutó la máquina y el resultado de cada uno.</td></tr>
+</table>
+<p>El botón <strong>Bloquear pantalla</strong> o <strong>Desbloquear pantalla</strong> al pie del detalle actúa solo en esta máquina, sin pedir confirmación. El desbloqueo desde aquí vale incluso con poco disco en la home.</p>
+</section>
+
+<section id="times">
+<h2>Equipos y logotipos</h2>
+<p>La vista <strong>Equipos</strong> tiene la lista de los equipos que espera la sede y el vínculo de cada equipo con una máquina. El nombre del equipo y el logotipo de la institución aparecen en la pantalla de bloqueo de la máquina del equipo.</p>
+<figure><img src="../fig/es/times.webp" alt="La vista Equipos con la lista de equipos y los vínculos"><figcaption>La lista de equipos, a la izquierda, y las máquinas sin equipo y los equipos sin máquina, a la derecha.</figcaption></figure>
+<h3>Cargar la lista</h3>
+<ol>
+  <li>Abra <strong>Importar una lista</strong>.</li>
+  <li>Pegue la lista o elija un archivo CSV, TSV o JSON. Las columnas del CSV son: <code>user_id, name, display_name, org_id, org_name, country, seat</code>. El encabezado es opcional.</li>
+  <li>Revise la vista previa: cuántos equipos son nuevos, cuántos se van a actualizar y cuántos no tienen <code>user_id</code>.</li>
+  <li>Haga clic en <strong>Combinar</strong> para agregar y actualizar, o en <strong>Reemplazar todo</strong> para cambiar la lista completa. Los equipos que ya tienen máquina no se borran.</li>
+</ol>
+<p>El juez (MOJ) también puede enviar la lista por la API. Para un solo equipo, use <strong>Agregar un equipo</strong>.</p>
+<h3>Vincular un equipo a una máquina</h3>
+<ol>
+  <li>En la columna <strong>Vínculos</strong>, haga clic en la máquina sin equipo, o abra el detalle de la máquina en la pestaña <strong>Equipo</strong>.</li>
+  <li>Busque el equipo, elíjalo en la lista y, si quiere, indique el lugar.</li>
+  <li>Haga clic en <strong>Vincular equipo</strong>. Si el equipo ya está en otra máquina, la pantalla pregunta si debe moverlo.</li>
+</ol>
+<h3>Logotipos</h3>
+<p>En <strong>Logotipos de las instituciones</strong>, elija un SVG o PNG (hasta 2 MB) para cada institución. El logotipo aparece en la pantalla de bloqueo de los equipos de esa institución.</p>
+</section>
+
+<section id="sala">
+<h2>La sala en un gráfico</h2>
+<p>La vista <strong>Sala</strong> compara todas las máquinas en el período: cuál usó más memoria, swap, carga, presión o disco. Úsela para encontrar la máquina que tiene un problema durante la prueba.</p>
+<figure><img src="../fig/es/sala.webp" alt="La vista Sala con el ranking de las máquinas"><figcaption>El ranking de memoria de las últimas 2 horas.</figcaption></figure>
+<ol>
+  <li>Elija el período y la medida.</li>
+  <li>Elija <strong>ranking</strong> (una tabla del valor más alto al más bajo) o <strong>miniaturas</strong> (un gráfico pequeño por máquina, en la misma escala).</li>
+  <li>Haga clic en una máquina para abrir su detalle.</li>
+</ol>
+</section>
+
+<section id="alertas">
+<h2>Alertas</h2>
+<p>Las máquinas avisan cuando algo no cumple las reglas de la prueba. La alerta aparece en la franja roja de la pantalla de gestión, reproduce el sonido (si está activado) y queda registrada.</p>
+<table>
+  <tr><th>Alerta</th><th>Qué pasó</th></tr>
+  <tr><td>Memoria USB, celular, tethering o dispositivo USB conectado</td><td>Alguien conectó un dispositivo USB a la máquina.</td></tr>
+  <tr><td>CD/DVD insertado</td><td>Alguien puso un disco en el lector.</td></tr>
+  <tr><td>Más de un monitor</td><td>La máquina tiene más monitores de los que permite la sede.</td></tr>
+  <tr><td>Poco disco en el home</td><td>La home tiene menos espacio libre que el mínimo para la prueba.</td></tr>
+  <tr><td>Raíz en RAM casi llena</td><td>El sistema de la máquina no tiene espacio. Reinicie la máquina fuera de la prueba.</td></tr>
+  <tr><td>Identidad duplicada</td><td>Dos máquinas envían la misma identificación (el machine-id).</td></tr>
+</table>
+<figure><img src="../fig/es/alertas.webp" alt="El historial de alertas de la sede"><figcaption>El historial de alertas de la sede.</figcaption></figure>
+<p>Para cerrar una alerta, revise la máquina y haga clic en <strong>Descartar</strong> en la franja, o use la pestaña <strong>Alertas</strong> del detalle de la máquina. La vista <strong>Alertas</strong> muestra el historial, con quién descartó cada alerta. <strong>Descargar CSV</strong> guarda el historial.</p>
+</section>
+
+<section id="console">
+<h2>La consola</h2>
+<p>La consola (<code>/admin/</code>) es donde se crean y se gestionan las imágenes, los modelos, las capas y las claves. El dueño de laboratorio entra con el código de invitación y ve solo lo suyo. La administración entra con la clave de administración y ve todo.</p>
+<figure><img src="../fig/es/console-sub.webp" alt="La consola de un dueño de laboratorio en la pestaña Imágenes"><figcaption>Las pestañas (1), la cuota de la invitación (2), el botón Nueva imagen (3) y una imagen de la lista (4).</figcaption></figure>
+<ul>
+  <li><strong>Imágenes</strong>: sus salas. Vea <a href="#imagens">Imágenes</a>.</li>
+  <li><strong>Modelos</strong>: el sistema y el formulario de las imágenes. Vea <a href="#modelos">Modelos</a>.</li>
+  <li><strong>Capas</strong>: construir paquetes extra. Vea <a href="#camadas">Capas</a>.</li>
+  <li><strong>Claves</strong>: claves para el juez y para la pantalla grande. Vea <a href="#chaves">Claves de servicio</a>.</li>
+  <li><strong>Personas</strong> y <strong>Sistema</strong> solo aparecen para la administración.</li>
+</ul>
+<p>La línea de la cuota (2) dice cuántos modelos, imágenes, construcciones de capa y claves todavía permite su invitación. Arriba, <strong>Flota</strong> abre la <a href="#frota">vista de todas sus salas</a> y <strong>Dashboard</strong> abre la <a href="#telao">pantalla grande</a>.</p>
+</section>
+
+<section id="imagens">
+<h2>Imágenes</h2>
+<p>La pestaña <strong>Imágenes</strong> lista las imágenes. Haga clic en una línea para abrir la <a href="#imagem">página de la imagen</a>. Use la búsqueda y el filtro de perfil para encontrar una imagen.</p>
+<h3>Crear una imagen</h3>
+<ol>
+  <li>Haga clic en <strong>Nueva imagen</strong>.</li>
+  <li>Escriba el identificador y el nombre.</li>
+  <li>Elija el modelo. Solo aparecen los modelos que ya tienen capas.</li>
+  <li>Elija el <strong>Perfil</strong> (1). Para el dueño de laboratorio, ya viene marcado el perfil de la invitación. Vea <a href="#perfil">Perfil Libre y Oficial</a>.</li>
+  <li>Si quiere, elija un fondo de pantalla.</li>
+  <li>Haga clic en <strong>Crear</strong>. La consola abre la página de la imagen en la sección <strong>Acceso</strong>, con los enlaces para la sede.</li>
+</ol>
+<figure><img src="../fig/es/nova-imagem.webp" alt="El diálogo Nueva imagen con el campo Perfil"><figcaption>El diálogo Nueva imagen y el campo Perfil (1).</figcaption></figure>
+<p>La administración también tiene <strong>Creación masiva</strong>: una imagen por línea, en el formato <code>identificador⇥nombre⇥modelo</code>. Al final, <strong>Descargar credenciales (CSV)</strong> guarda los enlaces y las claves de todas las imágenes.</p>
+</section>
+
+<section id="perfil">
+<h2>Perfil Libre y Oficial</h2>
+<p>El perfil dice quién puede cambiar los campos con candado del modelo: RAM mínima, cortafuegos, memorias USB, máquina virtual, red, página inicial, monitores, inicio de sesión automático, idioma, home libre mínima y las contraseñas.</p>
+<table>
+  <tr><th>Perfil</th><th>Campos con candado</th><th>Para qué</th></tr>
+  <tr><td>Oficial</td><td>Bloqueados en el configureitor, también para el dueño de la imagen.</td><td>Sedes de la competencia: valen las reglas de la maratón y nadie las cambia por error.</td></tr>
+  <tr><td>Libre</td><td>El dueño de la imagen los edita todos.</td><td>Laboratorios, clases y entrenamientos.</td></tr>
+</table>
+<h3>Quién elige y quién cambia</h3>
+<ul>
+  <li>El perfil se elige al crear la imagen.</li>
+  <li>El <strong>dueño de laboratorio con invitación Libre</strong> cambia el perfil cuando quiere, en la página de la imagen, sección <strong>General</strong>.</li>
+  <li>Con una <strong>invitación Oficial</strong>, todas las imágenes del dueño son Oficiales. Solo la administración de la maratón cambia el perfil.</li>
+  <li>La <strong>administración</strong> cambia el perfil de cualquier imagen.</li>
+</ul>
+<h3>Liberar los campos de una imagen Oficial</h3>
+<ol>
+  <li>En la consola, abra la pestaña <strong>Imágenes</strong> y haga clic en la imagen.</li>
+  <li>En la sección <strong>General</strong>, cambie el <strong>Perfil</strong> a <strong>Libre</strong> (1).</li>
+  <li>Haga clic en <strong>Guardar</strong> (2).</li>
+  <li>Recargue el configureitor: los campos quedan editables.</li>
+</ol>
+<figure><img src="../fig/es/perfil.webp" alt="La sección General de la página de la imagen con el campo Perfil"><figcaption>El campo Perfil (1) y el botón Guardar (2) en la página de la imagen.</figcaption></figure>
+<p>Al volver a Oficial, los campos con candado vuelven al valor predeterminado del modelo.</p>
+<p>Si el campo Perfil no aparece, su invitación es Oficial. Pida el cambio a la administración de la maratón. Todo cambio de perfil queda registrado en la auditoría del servidor.</p>
+</section>
+
+<section id="imagem">
+<h2>Página de la imagen</h2>
+<p>Todo lo que se hace con una imagen está en su página. Los botones de arriba (1) abren la gestión de las máquinas y la configuración en otra pestaña.</p>
+<figure><img src="../fig/es/imagem.webp" alt="El comienzo de la página de una imagen"><figcaption>Los botones para la sede (1) y la sección General (2).</figcaption></figure>
+<table>
+  <tr><th>Sección</th><th>Qué tiene</th></tr>
+  <tr><td>General</td><td>El nombre, el modelo y el perfil. La administración también ve el bloqueo del fondo de pantalla, el dashboard y la cuota de construcciones.</td></tr>
+  <tr><td>Fondo de pantalla</td><td>El fondo de pantalla de esta imagen, o el que hereda del modelo.</td></tr>
+  <tr><td>Acceso</td><td>Los enlaces para la sede y las credenciales.</td></tr>
+  <tr><td>Memoria USB de arranque</td><td>El mismo bloque del configureitor. Vea <a href="#pendrive">Memoria USB de arranque</a>.</td></tr>
+  <tr><td>Capas</td><td>Las capas que descarga la máquina: las del modelo y las que son solo de esta imagen. Vea <a href="#camadas">Capas</a>.</td></tr>
+  <tr><td>Webhooks</td><td>Solo para la administración: avisos HTTP a otros sistemas cuando algo pasa en la sede.</td></tr>
+  <tr><td>Borrar la imagen</td><td>Borra la imagen. Para confirmar, escriba el identificador.</td></tr>
+</table>
+<h3>Acceso: enlaces y credenciales</h3>
+<figure><img src="../fig/es/acesso.webp" alt="La sección Acceso con los enlaces de la sede y las credenciales"><figcaption>Los enlaces para la sede y las tres credenciales.</figcaption></figure>
+<ul>
+  <li><strong>Enlace de configuración</strong> y <strong>Enlace de gestión</strong>: entregue los dos a la coordinación de la sede. Use <strong>Mostrar</strong> y <strong>Copiar</strong>.</li>
+  <li><strong>Token</strong>: está en los dos enlaces. <strong>Cambiar</strong> invalida los enlaces antiguos. Envíe los nuevos a la coordinación.</li>
+  <li><strong>Clave de arranque</strong>: está en la memoria USB. Si la cambia, tiene que grabar las memorias USB de nuevo.</li>
+  <li><strong>Clave de máquina</strong>: las máquinas la reciben en el arranque y la usan para enviar la telemetría. Cámbiela solo si se filtró. Durante el período de gracia (12 h o 48 h), la clave antigua sigue valiendo, para que las máquinas encendidas no dejen de enviar la telemetría.</li>
+</ul>
+</section>
+
+<section id="modelos">
+<h2>Modelos</h2>
+<p>El modelo es el sistema de la imagen (las capas) y el formulario (los valores predeterminados y los candados). Varias imágenes usan el mismo modelo. El dueño de laboratorio puede usar los modelos públicos de la administración, como el de la maratón, y puede crear modelos propios hasta la cuota de la invitación.</p>
+<figure><img src="../fig/es/modelos.webp" alt="La página de un modelo con la sección General y las capas"><figcaption>La página de un modelo: General (1) y Capas (2).</figcaption></figure>
+<h3>Crear un modelo</h3>
+<ol>
+  <li>En la pestaña <strong>Modelos</strong>, haga clic en <strong>Nuevo modelo</strong>.</li>
+  <li>Escriba el nombre y la descripción.</li>
+  <li>En <strong>Partir de</strong>, elija un modelo para copiar sus capas y su formulario, o elija <strong>(desde cero)</strong>.</li>
+  <li>Haga clic en <strong>Crear</strong>.</li>
+</ol>
+<p>Un modelo público de otro dueño se abre solo para lectura. Use <strong>Duplicar</strong> para tener su propia copia.</p>
+</section>
+
+<section id="modelo">
+<h2>Página del modelo</h2>
+<table>
+  <tr><th>Sección</th><th>Qué tiene</th></tr>
+  <tr><td>General</td><td>La descripción y el bloqueo del fondo de pantalla. La administración también elige si el modelo es público y el kernel de arranque.</td></tr>
+  <tr><td>Capas</td><td>El orden de las capas. Use ↑ y ↓ para cambiar el orden. Use <strong>Adjuntar capa</strong> y <strong>Construir capa</strong> para agregar capas.</td></tr>
+  <tr><td>Fondo de pantalla</td><td>El fondo de pantalla de todas las imágenes del modelo que no tienen uno propio.</td></tr>
+  <tr><td>Formulario de la sede</td><td>El valor predeterminado de cada campo y el candado.</td></tr>
+  <tr><td>Imágenes de este modelo</td><td>Las imágenes que usan el modelo.</td></tr>
+  <tr><td>Borrar el modelo</td><td>Solo funciona cuando ninguna imagen usa el modelo.</td></tr>
+</table>
+<h3>Valores predeterminados y candados del formulario</h3>
+<figure><img src="../fig/es/modelo-formulario.webp" alt="El formulario del modelo con los valores predeterminados y los candados"><figcaption>Cada campo tiene el valor predeterminado y el candado <strong>Solo la administración</strong> (1).</figcaption></figure>
+<ol>
+  <li>Cambie el <strong>Valor predeterminado</strong> del campo. En las imágenes Oficiales, un campo con candado usa siempre el valor predeterminado del modelo. En los otros campos, el valor predeterminado vale hasta que la imagen guarda un valor propio. Guardar en el configureitor guarda todos los campos que la persona puede editar.</li>
+  <li>Marque <strong>Solo la administración</strong> para bloquear el campo en las imágenes Oficiales de este modelo. En las imágenes Libres, el candado no tiene efecto.</li>
+  <li>Use <strong>textos</strong> para cambiar el nombre y la explicación del campo, en los tres idiomas.</li>
+  <li>Haga clic en <strong>Guardar</strong>.</li>
+</ol>
+</section>
+
+<section id="camadas">
+<h2>Capas</h2>
+<p>Una capa extra agrega paquetes al sistema, por ejemplo un editor o un lenguaje que el modelo no tiene.</p>
+<ol>
+  <li>Haga clic en <strong>Construir capa</strong>, en la pestaña <strong>Capas</strong>, en la página del modelo o en la página de la imagen.</li>
+  <li>Escriba un nombre y los paquetes, separados por espacio o coma.</li>
+  <li>Elija dónde adjuntar la capa cuando esté lista: en todo el modelo o solo en algunas imágenes.</li>
+  <li>Haga clic en <strong>Construir</strong>. La construcción entra en la cola. <strong>Log</strong> muestra el avance.</li>
+  <li>Cuando la capa está lista, se adjunta. Si no eligió dónde, haga clic en <strong>Adjuntar</strong> en la lista de construcciones.</li>
+</ol>
+<p>Las máquinas descargan la capa nueva en el próximo arranque. Cada invitación tiene una cuota de construcciones.</p>
+</section>
+
+<section id="chaves">
+<h2>Claves de servicio</h2>
+<p>Una clave de servicio es la credencial de otro sistema, como el juez (MOJ), o de la pantalla grande. Da acceso solo a lo que usted marque y solo a las imágenes que usted elija.</p>
+<figure><img src="../fig/es/chaves.webp" alt="La lista de claves de servicio"><figcaption>La lista de claves de servicio.</figcaption></figure>
+<h3>Crear una clave para el juez</h3>
+<ol>
+  <li>En la pestaña <strong>Claves</strong>, haga clic en <strong>Nueva clave de servicio</strong>.</li>
+  <li>Escriba un nombre y marque los alcances: leer las máquinas, enviar comandos, descartar alertas, vincular equipos, leer y escribir la lista de equipos, escribir la configuración, webhooks, leer la flota.</li>
+  <li>En <strong>Imágenes</strong>, escriba qué imágenes alcanza la clave, por ejemplo <code>26br*</code>.</li>
+  <li>Haga clic en <strong>Crear</strong> y copie la clave. La clave aparece una sola vez.</li>
+</ol>
+<h3>Compartir la pantalla grande</h3>
+<p><strong>Compartir dashboard</strong> crea un enlace de la <a href="#telao">pantalla grande</a> que se abre sin sesión, para una TV o para otra persona. El enlace puede seguir su selección de la flota o una lista fija de imágenes. El enlace aparece una sola vez.</p>
+<p><strong>Cambiar</strong> genera una clave nueva con los mismos accesos e invalida la antigua. <strong>Revocar</strong> borra la clave.</p>
+</section>
+
+<section id="frota">
+<h2>Flota</h2>
+<p>La <strong>Flota</strong> (<code>/laboratorios/</code>) muestra todas sus sedes en una tabla y envía comandos a varias sedes a la vez.</p>
+<figure><img src="../fig/es/frota.webp" alt="La pantalla Flota con la tabla de sedes"><figcaption>Los filtros (1), la selección de las sedes que aparecen (2) y la tabla (3).</figcaption></figure>
+<ul>
+  <li>Los filtros (1) muestran las sedes en alerta, con máquinas bloqueadas o con máquinas desconectadas. <strong>Últimos días</strong> cambia la ventana de máquinas activas y nuevas.</li>
+  <li><strong>Lo que muestra la flota</strong> (2) elige las sedes: solo las suyas, todas, por dueño o elegidas a mano. Esta elección también vale para la pantalla grande.</li>
+  <li>Haga clic en una línea (3) para seleccionar toda la sede, o abra la línea (▸) y haga clic en las máquinas. Después use los comandos de la barra que aparece.</li>
+  <li>La flecha ↗ abre la gestión de la sede.</li>
+</ul>
+<p>Al desbloquear una sede completa, se saltan las máquinas con poco disco en la home, como en la <a href="#precontest">gestión de la sede</a>.</p>
+</section>
+
+<section id="telao">
+<h2>Pantalla grande</h2>
+<p>La pantalla grande (<code>/dashboard/</code>) muestra la flota en vivo en una TV: máquinas encendidas, alertas abiertas, uso promedio y un mapa de las sedes. Solo muestra datos. No envía comandos.</p>
+<figure><img src="../fig/es/telao.webp" alt="La pantalla grande con el marcador y el mapa de las sedes"><figcaption>El marcador, los gráficos y el mapa de las sedes.</figcaption></figure>
+<ul>
+  <li>Elija el período arriba. Las pestañas muestran <strong>Visión general</strong>, <strong>Hardware</strong>, <strong>Editores</strong> y <strong>Disco</strong>.</li>
+  <li>Haga clic en una sede del mapa para ver sus máquinas.</li>
+  <li>Abra la pantalla grande con su sesión, o con el enlace de <a href="#chaves">Compartir dashboard</a>.</li>
+</ul>
+</section>
+
+<section id="pessoas">
+<h2>Personas e invitaciones</h2>
+<p>La pestaña <strong>Personas</strong> solo aparece para la administración. Tiene las solicitudes de imagen y las invitaciones de los dueños de laboratorio.</p>
+<figure><img src="../fig/es/pessoas.webp" alt="La pestaña Personas con las solicitudes y las invitaciones"><figcaption>Nueva invitación (1), las solicitudes (2) y la lista de invitaciones (3).</figcaption></figure>
+<h3>Emitir una invitación</h3>
+<ol>
+  <li>Haga clic en <strong>Nueva invitación</strong>.</li>
+  <li>Escriba quién es (la etiqueta) y las cuotas: imágenes, modelos, construcciones de capa y claves de servicio.</li>
+  <li>Si quiere, limite la invitación a un modelo y elija el plazo.</li>
+  <li>Elija el <strong>perfil</strong>. Es el límite para las imágenes de la persona: con <strong>Libre</strong>, la persona elige Libre u Oficial en cada imagen y puede cambiarlo después. Con <strong>Oficial</strong>, todas sus imágenes son Oficiales.</li>
+  <li>Haga clic en <strong>Generar código</strong> y envíe el código a la persona, con los enlaces de la consola y de la creación de imagen.</li>
+</ol>
+<h3>Solicitudes</h3>
+<p>Quien pide una imagen sin código aparece en <strong>Solicitudes</strong>. Responda con <strong>Emitir invitación</strong>, <strong>Crear la imagen</strong> o <strong>Rechazar</strong>.</p>
+<h3>La página de la persona</h3>
+<p>Haga clic en una línea para ver el código, cambiar la invitación y las cuotas, ver el uso, <strong>Suspender</strong> el acceso, <strong>Revocar</strong> la invitación o borrarla. Suspender y revocar cierran la consola de la persona sin borrar sus imágenes.</p>
+</section>
+
+<section id="sistema">
+<h2>Sistema</h2>
+<p>La pestaña <strong>Sistema</strong> solo aparece para la administración.</p>
+<ul>
+  <li><strong>Memoria USB de arranque</strong>: el kernel, la imagen genérica de la memoria USB y el estado de la memoria USB de cada imagen.</li>
+  <li><strong>Publicación de archivos</strong>: el envío de las capas y de las memorias USB al servidor de archivos.</li>
+  <li><strong>Auditoría de credenciales</strong>: quién creó, cambió o revocó claves, y quién cambió el perfil de una imagen.</li>
+</ul>
+</section>
+
+<section id="tela-de-bloqueio">
+<h2>Temas de la pantalla de bloqueo</h2>
+<p>La pantalla de bloqueo cubre la máquina bloqueada y muestra la sede, el lugar, el equipo y el logotipo. La página <code>/lock/</code> muestra una vista previa de cada tema. El tema se elige en el campo <strong>Tema de la pantalla de bloqueo</strong> del <a href="#configureitor">configureitor</a>.</p>
+<figure><img src="../fig/es/tela-de-bloqueio.webp" alt="La vista previa de los temas de la pantalla de bloqueo"><figcaption>Los temas disponibles.</figcaption></figure>
+</section>
+
+<section id="problemas">
+<h2>Problemas comunes</h2>
+<h3>Los campos están bloqueados en el configureitor</h3>
+<p>Lea la etiqueta del campo. Vea <a href="#campos-travados">Campos bloqueados</a> y <a href="#perfil">Perfil Libre y Oficial</a>.</p>
+<h3>Perdí el enlace de la sede</h3>
+<p>Quien cuida la imagen encuentra los enlaces en la página de la imagen, sección <strong>Acceso</strong>. No cambie el token solo por esto: si lo cambia, los enlaces que ya se entregaron dejan de funcionar.</p>
+<h3>Desbloqueé la sala y algunas máquinas siguen bloqueadas</h3>
+<p>Esas máquinas tienen poco espacio en la home. Vea <a href="#precontest">Preparar la prueba</a>.</p>
+<h3>La máquina no aparece en la gestión</h3>
+<p>Mire la pantalla de la máquina. Las pantallas del arranque indican el problema:</p>
+<table>
+  <tr><th>Pantalla</th><th>Qué hacer</th></tr>
+  <tr><td>NO NETWORK</td><td>La máquina no tiene red. Revise el cable y el DHCP.</td></tr>
+  <tr><td>NO SERVER</td><td>La red funciona, pero el servidor no respondió, o la máquina rechazó el certificado. Revise si hay un proxy o un portal de inicio de sesión en la red.</td></tr>
+  <tr><td>CLOCK</td><td>El reloj de la máquina está atrasado (batería de la BIOS agotada) y el servidor no corrigió la hora. Ajuste la fecha y la hora en la BIOS.</td></tr>
+  <tr><td>LOW RAM</td><td>La máquina tiene menos memoria que la RAM mínima de la sede.</td></tr>
+  <tr><td>LOW DISK</td><td>La home tiene menos espacio libre que el mínimo para la prueba. El arranque continúa después de 30 segundos, pero la máquina no se desbloquea con la sala.</td></tr>
+  <tr><td>NO HOME</td><td>No hay espacio en el disco para crear la home del equipo. Libere espacio (21 GB) o use otra máquina.</td></tr>
+</table>
+<p>La página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> de la wiki explica el espacio en disco que necesita cada máquina.</p>
+<h3>El fondo de pantalla no cambia</h3>
+<p>La organización lo definió para esta imagen o para el modelo. Solo la administración lo cambia.</p>
+</section>
+</main>
+</div>
+<script>
+// el cambio de idioma conserva la sección en la que estaba la persona
+for (const a of document.querySelectorAll(".idiomas a")) {
+  a.addEventListener("click", () => { a.href = a.getAttribute("href").split("#")[0] + location.hash; });
+}
+</script>
+</body>
+</html>

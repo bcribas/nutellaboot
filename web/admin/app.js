@@ -7,6 +7,7 @@ import { $, toast } from "/common/ui.js";
 import { acao, mostrarErro, quandoExpirar } from "/common/acao.js";
 import { A, definirEu, eu, ehAdmin, esquecerRascunhos } from "./comum.js";
 import * as rotas from "./rotas.js";
+import { ajudaMudou, montarAjuda } from "/common/ajuda.js";
 
 let iniciado = false;
 
@@ -59,6 +60,7 @@ function abrirPainel() {
   $("#login").classList.add("hidden");
   $("#panel").classList.remove("hidden");
   for (const id of ["#logout", "#gofrota", "#godash"]) $(id).classList.remove("hidden");
+  ajudaMudou();
 }
 
 function mostrarLogin() {
@@ -138,8 +140,26 @@ async function aoReceber401() {
   }
 }
 
+// A seção do manual que o "?" abre: o login, ou a aba (a lista ou a página de
+// um objeto dela).
+const AJUDA = {
+  imagens: ["imagens", "imagem"],
+  modelos: ["modelos", "modelo"],
+  camadas: ["camadas", "camadas"],
+  pessoas: ["pessoas", "pessoas"],
+  chaves: ["chaves", "chaves"],
+  sistema: ["sistema", "sistema"],
+};
+const ajudaAtual = () => {
+  if ($("#panel").classList.contains("hidden")) return "entrar";
+  const { aba, id } = rotas.lerHash(location.hash);
+  const par = AJUDA[aba] || AJUDA[rotas.PADRAO];
+  return par[id ? 1 : 0];
+};
+
 async function main() {
   await init($("#lang"));
+  montarAjuda(ajudaAtual);
   $("#login").onsubmit = enter;
   ligarOlho($("#key"), $("#key_eye"), { mostrar: () => t("key_show"), ocultar: () => t("key_hide") });
   apararColagem($("#key"));
