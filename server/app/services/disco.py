@@ -74,24 +74,24 @@ def confere(image_id: str, mac: str, status: dict) -> list[dict]:
 
     minimo = 0 if home_na_ram(status) else minimo_home_mb(image_id)
     regras = (
-        ("disk_home_low", HOME, _livre(status, "home_free_mb"), minimo, "home"),
-        ("disk_root_low", RAIZ, _livre(status, "root_free_mb"), RAIZ_MIN_MB, "raiz (RAM)"),
+        ("disk_home_low", HOME, _livre(status, "home_free_mb"), minimo),
+        ("disk_root_low", RAIZ, _livre(status, "root_free_mb"), RAIZ_MIN_MB),
     )
-    if all(livre is None for _, _, livre, _, _ in regras):
+    if all(livre is None for _, _, livre, _ in regras):
         return []
     d = machine_dir(image_id, mac)
     subir = []
     with fsdb.locked(d):
         info = fsdb.read_json(d / "machine.json", {}) or {}
         mudou = False
-        for chave, kind, livre, limite, nome in regras:
+        for chave, kind, livre, limite in regras:
             if livre is None or limite <= 0:
                 continue
             baixo = bool(info.get(chave))
             if not baixo and livre < limite:
                 info[chave] = True
                 mudou = True
-                subir.append((kind, nome, livre, limite))
+                subir.append((kind, livre, limite))
             elif baixo and livre >= limite + FOLGA_MB:
                 info.pop(chave, None)
                 mudou = True
@@ -99,12 +99,14 @@ def confere(image_id: str, mac: str, status: dict) -> list[dict]:
             fsdb.write_json(d / "machine.json", info)
     # o alerta trava o mesmo diretório: só depois de soltar
     novos = []
-    for kind, nome, livre, limite in subir:
+    for kind, livre, limite in subir:
         a = alerts.raise_alert(
             image_id,
             mac,
             kind,
-            f"{livre / 1024:.1f} GB livres na {nome} (mínimo {limite / 1024:.0f} GB)",
+            # só números: as telas mostram o `detail` como veio, nos três
+            # idiomas, e o rótulo do tipo já diz o que é (livre < mínimo)
+            f"{livre / 1024:.1f} GB < {limite / 1024:.0f} GB",
             {"free_mb": int(livre), "min_mb": limite},
         )
         if not a.get("repeated"):

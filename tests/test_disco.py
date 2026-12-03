@@ -58,7 +58,7 @@ def test_home_baixa_sobe_alerta_uma_vez(client, img, hm, hi):
     assert _tipos(client, hi, MAC) == ["disk.home_low"]
     a = _alertas(client, hi, MAC)[0]
     assert a["free_mb"] == 3 * GB and a["min_mb"] == 10 * GB
-    assert "3.0 GB livres na home" in a["detail"]
+    assert a["detail"] == "3.0 GB < 10 GB"
 
 
 def test_alerta_dispensado_nao_volta_enquanto_continua_cheia(client, img, hm, hi):
