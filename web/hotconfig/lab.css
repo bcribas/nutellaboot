@@ -250,3 +250,8 @@ svg.mini { width: 100%; height: 56px; display: block; }
 tr.clicavel { cursor: pointer; }
 tr.clicavel:hover td { background: var(--panel2); }
 tr.clicavel td svg.mini { width: 120px; height: 28px; }
+
+/* o painel de ajuda aberto (common/ajuda.js) ocupa 460 px à direita */
+@media (min-width: 1000px) {
+  body.ajuda-aberta .detail, body.ajuda-aberta .confirma { right: 460px; }
+}

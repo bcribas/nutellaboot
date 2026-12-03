@@ -436,3 +436,10 @@ dialog.dlg textarea { max-width: none; }
 .ajuda-corpo li { margin: 4px 0; }
 .ajuda-corpo code { background: var(--panel2); padding: 1px 4px; border-radius: 4px; }
 .ajuda-corpo .nota { border-left: 3px solid var(--warn); padding: 6px 10px; background: var(--panel2); }
+/* Em tela larga o painel empurra a página em vez de cobri-la (em tela
+   estreita ele cobre, como uma gaveta). As camadas fixas de cada tela (o
+   detalhe da máquina, a confirmação do Pre-contest, o zoom do telão) se
+   afastam no CSS da própria tela, com a mesma largura. */
+@media (min-width: 1000px) {
+  body.ajuda-aberta { margin-right: 460px; }
+}

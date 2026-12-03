@@ -44,12 +44,12 @@ const ajustarEnderecos = (raiz, lang) => {
     img.src = new URL(img.getAttribute("src"), base).href;
     img.loading = "lazy";
   }
+  // todo link do painel abre em outra aba: seguir um link aqui tiraria a
+  // pessoa da tela de gestão no meio da prova
   for (const a of raiz.querySelectorAll("a[href]")) {
     a.href = new URL(a.getAttribute("href"), base).href;
-    if (a.href.startsWith(base.href)) {
-      a.target = "_blank";
-      a.rel = "noopener";
-    }
+    a.target = "_blank";
+    a.rel = "noopener";
   }
   for (const s of raiz.querySelectorAll("script")) s.remove();
 };
@@ -63,7 +63,6 @@ async function desenhar() {
   fechar.onclick = () => fecharPainel();
   const corpo = no("div", { class: "ajuda-corpo" }, no("p", { class: "muted" }, t("loading")));
   painel.replaceChildren(no("div", { class: "ajuda-topo" }, no("strong", {}, t("help_title")), completo, fechar), corpo);
-  fechar.focus();
   try {
     const doc = await manual(lang);
     const secao = doc.getElementById(id) || doc.getElementById("inicio");
@@ -83,13 +82,20 @@ function abrirPainel() {
     document.body.append(painel);
   }
   painel.hidden = false;
+  document.body.classList.add("ajuda-aberta");
   botao.setAttribute("aria-expanded", "true");
-  desenhar();
+  // o foco vai para o painel só ao abrir: redesenhar (aba nova, detalhe
+  // aberto) não pode tirar o foco do que a pessoa está usando
+  desenhar().then(() => {
+    const fechar = painel.querySelector(".ajuda-fechar");
+    if (fechar) fechar.focus();
+  });
 }
 
 function fecharPainel() {
   if (!painel) return;
   painel.hidden = true;
+  document.body.classList.remove("ajuda-aberta");
   botao.setAttribute("aria-expanded", "false");
   botao.focus();
 }

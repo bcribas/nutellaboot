@@ -188,3 +188,8 @@ td.nome .gohot:hover { text-decoration: underline; }
 }
 .rexlist label { cursor: pointer; color: var(--muted); }
 .rexlist label:hover { color: inherit; }
+
+/* o painel de ajuda aberto (common/ajuda.js) ocupa 460 px à direita */
+@media (min-width: 1000px) {
+  body.ajuda-aberta .confirma { right: 460px; }
+}
