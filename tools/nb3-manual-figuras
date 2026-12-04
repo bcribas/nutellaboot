@@ -272,7 +272,7 @@ def semear(srv: Servidor) -> dict:
                                                 "max_images": 5, "unlocked": True}))["invites"][0]["code"]
     sub = httpx.Client(base_url=srv.url, headers={"Authorization": f"Bearer {conv}"}, timeout=30)
     lab = ok(sub.post("/api/v1/site-images", json={"id": LAB, "fullname": "Laboratório de Exemplo", "model": MODELO, "unlocked": False}))
-    ok(sub.post("/api/v1/site-images", json={"id": LAB_LIVRE, "fullname": "Sala de Aulas", "model": MODELO, "unlocked": True}))
+    livre = ok(sub.post("/api/v1/site-images", json={"id": LAB_LIVRE, "fullname": "Sala de Aulas", "model": MODELO, "unlocked": True}))
     maq_lab = httpx.Client(base_url=srv.url, headers={"X-NB-Machine-Key": lab["machine_key"]}, timeout=30)
     for n in range(1, 7):
         m = mac(n, 1)
@@ -291,6 +291,7 @@ def semear(srv: Servidor) -> dict:
         "convite": conv,
         "token_sede": sede["token"],
         "token_lab": lab["token"],
+        "token_lab_livre": livre["token"],
         "telao": tel["key"],
     }
 
@@ -331,6 +332,10 @@ figura("configureitor", "anon", "/configureitor/?id={lab}&tk={token_lab}", "#for
        antes=ROLAR % "#locknotice", marcas=[("#locknotice", 1), (".lockmark", 2)])
 figura("configureitor-topo", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#form .field",
        marcas=[("#gohot", 1), ("#wallcard", 2), ("#form", 3)])
+SENHA = ".field:has(input[type=password])"
+figura("senhas", "anon", "/configureitor/?id={lab_livre}&tk={token_lab_livre}", "#form .field",
+       antes=ROLAR % ("#form " + SENHA), marcas=[(f"#form {SENHA} input", 1), (f"#form {SENHA} ~ {SENHA} input", 2)],
+       altura=520)
 figura("pendrive", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#usbcard .usb table", recorte="#usbcard")
 figura("hotconfig", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
        marcas=[("#views", 1), ("#alertbar .arow", 2), ("#filters", 3), ("#actionbar", 4),

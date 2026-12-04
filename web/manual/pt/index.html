@@ -23,6 +23,7 @@
     <li>Coordenação da sede
       <ol>
         <li><a href="#configureitor">Configurar a imagem</a></li>
+        <li><a href="#senhas">Senhas</a></li>
         <li><a href="#pendrive">Pendrive de boot</a></li>
         <li><a href="#hotconfig">Gerir as máquinas</a></li>
         <li><a href="#precontest">Preparar a prova</a></li>
@@ -137,6 +138,7 @@
   <tr><td>Monitores permitidos</td><td>Mais monitores do que isto gera um alerta.</td></tr>
   <tr><td>Tema da tela de bloqueio</td><td>A aparência da tela que cobre a máquina travada. Veja <a href="#tela-de-bloqueio">os temas</a>.</td></tr>
   <tr><td>Semear a imagem (P2P), Limite de semeadores</td><td>Máquinas que acabaram de baixar o sistema servem as outras. Veja <a href="#semeadores">Semeadores</a>.</td></tr>
+  <tr><td>Senha para destravar a tela, Senha de root das máquinas</td><td>A senha de emergência da tela de bloqueio e a senha do <code>root</code>. Veja <a href="#senhas">Senhas</a>.</td></tr>
 </table>
 <h3 id="campos-travados">Campos travados</h3>
 <p>Um campo travado aparece apagado, com uma etiqueta amarela, e não muda. A etiqueta diz quem o trava:</p>
@@ -155,6 +157,28 @@
 <h3 id="semeadores">Semeadores</h3>
 <p>Com <strong>Semear a imagem (P2P)</strong> ligado, as primeiras máquinas que baixam o sistema ficam paradas no boot, na tela SEEDING, e servem o sistema às outras. Isso alivia a rede da sede quando a sala inteira liga junto. O limite de semeadores diz quantas máquinas fazem isso ao mesmo tempo.</p>
 <p>A caixa <strong>Semeadores</strong> lista as máquinas que estão semeando agora. Para soltar uma, clique no <strong>×</strong> da linha: ela termina o boot em até um minuto. Na própria máquina, apertar ENTER na tela SEEDING faz o mesmo.</p>
+<h3 id="senhas">Senhas</h3>
+<p>O formulário tem duas senhas. Elas valem para todas as máquinas da imagem.</p>
+<figure><img src="../fig/pt/senhas.webp" alt="Os campos de senha no fim do formulário do configureitor"><figcaption>A senha para destravar a tela (1) e a senha de root (2).</figcaption></figure>
+<ul>
+  <li>O servidor guarda só o hash da senha. Ninguém consegue ler a senha depois, nem a administração. Por isso o campo aparece sempre vazio, também quando há uma senha gravada.</li>
+  <li>Para trocar a senha, digite a senha nova e clique em <strong>Salvar</strong>. O campo vazio mantém a senha atual. Não é possível apagar uma senha pelo configureitor, só trocar.</li>
+  <li>Cada máquina recebe as senhas no boot. Grave a senha antes de ligar as máquinas, ou reinicie as que já estão ligadas.</li>
+  <li>Enquanto a imagem não grava uma senha própria, vale a senha padrão do modelo, se o modelo tem uma.</li>
+  <li>Um campo de senha com a etiqueta amarela é decidido pela organização ou pelo perfil Oficial. Veja <a href="#campos-travados">Campos travados</a>.</li>
+</ul>
+<h3 id="senha-da-tela">Senha para destravar a tela</h3>
+<p>É a senha de emergência da tela de bloqueio. Ela destrava uma máquina sem o servidor, por exemplo quando a rede da sala cai durante a prova. Entregue a senha só à equipe da sala, nunca aos times: ela destrava todas as máquinas da imagem.</p>
+<ol>
+  <li>Na máquina travada, digite a senha. A tela não mostra campo nem asteriscos: digite mesmo sem ver nada.</li>
+  <li>Aperte ENTER. A tela fecha.</li>
+  <li>Se a tela não fechar, digite a senha de novo e aperte ENTER. A tela não avisa quando a senha está errada.</li>
+</ol>
+<p>Use só letras sem acento e números. A tela lê as teclas pelo layout de teclado da máquina. Os números do teclado numérico funcionam.</p>
+<p>A máquina destravada pela senha continua destravada até a gestão mandar travar de novo (<strong>Bloquear tela</strong> ou <strong>Pre-contest</strong>). Enquanto isso, a gestão mostra a máquina como travada, porque o servidor não sabe do destrave.</p>
+<h3 id="senha-de-root">Senha de root</h3>
+<p>É a senha do usuário <code>root</code> das máquinas. Com ela, a equipe técnica entra no console de texto (Ctrl+Alt+F3) para consertar uma máquina. O usuário dos times, <code>icpc</code>, não entra no console de texto.</p>
+<p>Nas sedes da maratona, este campo costuma ser travado: a organização decide a senha de root. Sem senha gravada na imagem e sem padrão no modelo, as máquinas ficam com a senha de root da imagem base.</p>
 </section>
 
 <section id="pendrive">
@@ -225,6 +249,7 @@
 <h2>Preparar a prova</h2>
 <h3>Antes da prova</h3>
 <ol>
+  <li>Antes de ligar as máquinas, grave a <a href="#senha-da-tela">senha para destravar a tela</a> no configureitor. Se o campo é travado, peça a senha à organização. Cada máquina recebe a senha no boot.</li>
   <li>Ligue todas as máquinas da sala no dia anterior. Confira se todas aparecem na gestão e se nenhuma tem a home em vermelho.</li>
   <li>Na visão <strong>Times</strong>, confira se cada máquina tem o time certo. Veja <a href="#times">Times e logotipos</a>.</li>
   <li>No dia da prova, clique em <strong>Selecionar todas</strong> e depois em <strong>Pre-contest</strong>.</li>
@@ -425,6 +450,7 @@
   <li>Clique em <strong>Salvar</strong>.</li>
 </ol>
 <p class="nota">Numa imagem Oficial, um campo com cadeado usa o padrão do modelo. Para mudar todas as imagens Oficiais, mude o padrão aqui. Para mudar só uma imagem, a administração muda o campo no configureitor daquela imagem; para ela voltar a seguir o modelo, grave lá o valor padrão. O que o dono salvou com a imagem Livre não vale depois que ela é Oficial.</p>
+<p>Num campo de senha, digite a senha no <strong>Valor padrão</strong> e clique em <strong>Salvar</strong>. O modelo guarda só o hash, e o campo volta vazio. A senha que a administração grava para uma imagem não volta ao padrão do modelo: ela só pode ser trocada por outra. Veja <a href="#senhas">Senhas</a>.</p>
 </section>
 
 <section id="camadas">
@@ -512,6 +538,7 @@
 <h2>Temas da tela de bloqueio</h2>
 <p>A tela de bloqueio cobre a máquina travada e mostra a sede, o lugar, o time e o logotipo. A página <code>/lock/</code> mostra uma prévia de cada tema. O tema é escolhido no campo <strong>Tema da tela de bloqueio</strong> do <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/pt/tela-de-bloqueio.webp" alt="A prévia dos temas da tela de bloqueio"><figcaption>Os temas disponíveis.</figcaption></figure>
+<p>Sem rede, a equipe da sala destrava uma máquina com a <a href="#senha-da-tela">senha para destravar a tela</a>.</p>
 </section>
 
 <section id="problemas">
@@ -522,6 +549,8 @@
 <p>Quem cuida da imagem acha os links na página da imagem, seção <strong>Acesso</strong>. Não troque o token só para isso: trocar invalida os links que já foram entregues.</p>
 <h3>Destravei a sala e algumas máquinas continuam travadas</h3>
 <p>Essas máquinas têm pouco espaço na home. Veja <a href="#precontest">Preparar a prova</a>.</p>
+<h3>A rede caiu e as máquinas continuam travadas</h3>
+<p>Digite a senha para destravar a tela em cada máquina. Veja <a href="#senha-da-tela">Senha para destravar a tela</a>.</p>
 <h3>A máquina não aparece na gestão</h3>
 <p>Olhe a tela da máquina. As telas do boot dizem o problema:</p>
 <table>

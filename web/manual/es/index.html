@@ -23,6 +23,7 @@
     <li>Coordinación de la sede
       <ol>
         <li><a href="#configureitor">Configurar la imagen</a></li>
+        <li><a href="#senhas">Contraseñas</a></li>
         <li><a href="#pendrive">Memoria USB de arranque</a></li>
         <li><a href="#hotconfig">Gestionar las máquinas</a></li>
         <li><a href="#precontest">Preparar la prueba</a></li>
@@ -137,6 +138,7 @@
   <tr><td>Monitores permitidos</td><td>Más monitores que este número generan una alerta.</td></tr>
   <tr><td>Tema de la pantalla de bloqueo</td><td>La apariencia de la pantalla que cubre la máquina bloqueada. Vea <a href="#tela-de-bloqueio">los temas</a>.</td></tr>
   <tr><td>Sembrar la imagen (P2P), Límite de sembradores</td><td>Las máquinas que acaban de descargar el sistema lo sirven a las otras. Vea <a href="#semeadores">Sembradores</a>.</td></tr>
+  <tr><td>Contraseña para desbloquear la pantalla, Contraseña de root en las máquinas</td><td>La contraseña de emergencia de la pantalla de bloqueo y la contraseña de <code>root</code>. Vea <a href="#senhas">Contraseñas</a>.</td></tr>
 </table>
 <h3 id="campos-travados">Campos bloqueados</h3>
 <p>Un campo bloqueado aparece atenuado, con una etiqueta amarilla, y no se puede cambiar. La etiqueta dice quién lo bloquea:</p>
@@ -155,6 +157,28 @@
 <h3 id="semeadores">Sembradores</h3>
 <p>Con <strong>Sembrar la imagen (P2P)</strong> activado, las primeras máquinas que descargan el sistema se detienen en el arranque, en la pantalla SEEDING, y sirven el sistema a las otras. Esto alivia la red de la sede cuando toda la sala enciende a la vez. El límite de sembradores dice cuántas máquinas hacen esto al mismo tiempo.</p>
 <p>El recuadro <strong>Sembradores</strong> lista las máquinas que están sembrando ahora. Para liberar una, haga clic en la <strong>×</strong> de la línea: la máquina termina el arranque en un minuto como máximo. En la propia máquina, presionar ENTER en la pantalla SEEDING hace lo mismo.</p>
+<h3 id="senhas">Contraseñas</h3>
+<p>El formulario tiene dos contraseñas. Valen para todas las máquinas de la imagen.</p>
+<figure><img src="../fig/es/senhas.webp" alt="Los campos de contraseña al final del formulario del configureitor"><figcaption>La contraseña para desbloquear la pantalla (1) y la contraseña de root (2).</figcaption></figure>
+<ul>
+  <li>El servidor guarda solo el hash de la contraseña. Nadie puede leer la contraseña después, ni la administración. Por eso el campo aparece siempre vacío, también cuando hay una contraseña guardada.</li>
+  <li>Para cambiar la contraseña, escriba la nueva y haga clic en <strong>Guardar</strong>. El campo vacío mantiene la contraseña actual. No es posible borrar una contraseña en el configureitor, solo cambiarla.</li>
+  <li>Cada máquina recibe las contraseñas al arrancar. Guarde la contraseña antes de encender las máquinas, o reinicie las que ya están encendidas.</li>
+  <li>Mientras la imagen no guarda una contraseña propia, vale la contraseña predeterminada del modelo, si el modelo tiene una.</li>
+  <li>Un campo de contraseña con la etiqueta amarilla lo decide la organización o el perfil Oficial. Vea <a href="#campos-travados">Campos bloqueados</a>.</li>
+</ul>
+<h3 id="senha-da-tela">Contraseña para desbloquear la pantalla</h3>
+<p>Es la contraseña de emergencia de la pantalla de bloqueo. Desbloquea una máquina sin el servidor, por ejemplo cuando la red de la sala se cae durante la prueba. Entregue la contraseña solo al personal de la sala, nunca a los equipos: desbloquea todas las máquinas de la imagen.</p>
+<ol>
+  <li>En la máquina bloqueada, escriba la contraseña. La pantalla no muestra campo ni asteriscos: escriba aunque no vea nada.</li>
+  <li>Presione ENTER. La pantalla se cierra.</li>
+  <li>Si la pantalla no se cierra, escriba la contraseña de nuevo y presione ENTER. La pantalla no avisa cuando la contraseña es incorrecta.</li>
+</ol>
+<p>Use solo letras sin acento y números. La pantalla lee las teclas con la distribución de teclado de la máquina. Los números del teclado numérico funcionan.</p>
+<p>La máquina desbloqueada con la contraseña sigue desbloqueada hasta que la gestión la bloquee de nuevo (<strong>Bloquear pantalla</strong> o <strong>Pre-contest</strong>). Mientras tanto, la gestión muestra la máquina como bloqueada, porque el servidor no sabe del desbloqueo.</p>
+<h3 id="senha-de-root">Contraseña de root</h3>
+<p>Es la contraseña del usuario <code>root</code> de las máquinas. Con ella, el personal técnico entra en la consola de texto (Ctrl+Alt+F3) para reparar una máquina. El usuario de los equipos, <code>icpc</code>, no entra en la consola de texto.</p>
+<p>En las sedes de la maratón, este campo suele estar bloqueado: la organización decide la contraseña de root. Sin contraseña guardada en la imagen y sin valor predeterminado en el modelo, las máquinas mantienen la contraseña de root de la imagen base.</p>
 </section>
 
 <section id="pendrive">
@@ -225,6 +249,7 @@
 <h2>Preparar la prueba</h2>
 <h3>Antes de la prueba</h3>
 <ol>
+  <li>Antes de encender las máquinas, guarde la <a href="#senha-da-tela">contraseña para desbloquear la pantalla</a> en el configureitor. Si el campo está bloqueado, pida la contraseña a la organización. Cada máquina recibe la contraseña al arrancar.</li>
   <li>Encienda todas las máquinas de la sala el día anterior. Revise que todas aparecen en la gestión y que ninguna tiene la home en rojo.</li>
   <li>En la vista <strong>Equipos</strong>, revise que cada máquina tiene el equipo correcto. Vea <a href="#times">Equipos y logotipos</a>.</li>
   <li>El día de la prueba, haga clic en <strong>Seleccionar todas</strong> y después en <strong>Pre-contest</strong>.</li>
@@ -425,6 +450,7 @@
   <li>Haga clic en <strong>Guardar</strong>.</li>
 </ol>
 <p class="nota">En una imagen Oficial, un campo con candado usa el valor predeterminado del modelo. Para cambiar todas las imágenes Oficiales, cambie el valor predeterminado aquí. Para cambiar solo una imagen, la administración cambia el campo en el configureitor de esa imagen; para que vuelva a seguir el modelo, guarde allí el valor predeterminado. Lo que el dueño guardó con la imagen Libre no vale cuando la imagen es Oficial.</p>
+<p>En un campo de contraseña, escriba la contraseña en <strong>Valor predeterminado</strong> y haga clic en <strong>Guardar</strong>. El modelo guarda solo el hash, y el campo vuelve vacío. La contraseña que la administración guarda para una imagen no vuelve al valor predeterminado del modelo: solo se puede cambiar por otra. Vea <a href="#senhas">Contraseñas</a>.</p>
 </section>
 
 <section id="camadas">
@@ -512,6 +538,7 @@
 <h2>Temas de la pantalla de bloqueo</h2>
 <p>La pantalla de bloqueo cubre la máquina bloqueada y muestra la sede, el lugar, el equipo y el logotipo. La página <code>/lock/</code> muestra una vista previa de cada tema. El tema se elige en el campo <strong>Tema de la pantalla de bloqueo</strong> del <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/es/tela-de-bloqueio.webp" alt="La vista previa de los temas de la pantalla de bloqueo"><figcaption>Los temas disponibles.</figcaption></figure>
+<p>Sin red, el personal de la sala desbloquea una máquina con la <a href="#senha-da-tela">contraseña para desbloquear la pantalla</a>.</p>
 </section>
 
 <section id="problemas">
@@ -522,6 +549,8 @@
 <p>Quien cuida la imagen encuentra los enlaces en la página de la imagen, sección <strong>Acceso</strong>. No cambie el token solo por esto: si lo cambia, los enlaces que ya se entregaron dejan de funcionar.</p>
 <h3>Desbloqueé la sala y algunas máquinas siguen bloqueadas</h3>
 <p>Esas máquinas tienen poco espacio en la home. Vea <a href="#precontest">Preparar la prueba</a>.</p>
+<h3>La red se cayó y las máquinas siguen bloqueadas</h3>
+<p>Escriba la contraseña para desbloquear la pantalla en cada máquina. Vea <a href="#senha-da-tela">Contraseña para desbloquear la pantalla</a>.</p>
 <h3>La máquina no aparece en la gestión</h3>
 <p>Mire la pantalla de la máquina. Las pantallas del arranque indican el problema:</p>
 <table>

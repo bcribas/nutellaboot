@@ -23,6 +23,7 @@
     <li>Site coordination
       <ol>
         <li><a href="#configureitor">Configure the image</a></li>
+        <li><a href="#senhas">Passwords</a></li>
         <li><a href="#pendrive">Boot USB drive</a></li>
         <li><a href="#hotconfig">Manage the machines</a></li>
         <li><a href="#precontest">Prepare the contest</a></li>
@@ -137,6 +138,7 @@
   <tr><td>Allowed monitors</td><td>More monitors than this number cause an alert.</td></tr>
   <tr><td>Lock screen theme</td><td>The appearance of the screen that covers a locked machine. See <a href="#tela-de-bloqueio">the themes</a>.</td></tr>
   <tr><td>Seed the image (P2P), Seeder limit</td><td>Machines that downloaded the system a short time before serve it to the other machines. See <a href="#semeadores">Seeders</a>.</td></tr>
+  <tr><td>Password to unlock the screen, Root password on the machines</td><td>The emergency password of the lock screen and the password of <code>root</code>. See <a href="#senhas">Passwords</a>.</td></tr>
 </table>
 <h3 id="campos-travados">Locked fields</h3>
 <p>A locked field shows in gray, with a yellow label. You cannot change it. The label tells who locked the field:</p>
@@ -155,6 +157,28 @@
 <h3 id="semeadores">Seeders</h3>
 <p>When <strong>Seed the image (P2P)</strong> is on, the first machines that download the system stop at boot, on the SEEDING screen. These machines serve the system to the other machines. This decreases the load on the site network when the full room starts at the same time. The seeder limit sets how many machines do this at the same time.</p>
 <p>The <strong>Seeders</strong> box shows the machines that seed now. To release a machine, click the <strong>×</strong> on its row. The machine completes the boot in one minute or less. On the machine, you can also push ENTER on the SEEDING screen to do the same thing.</p>
+<h3 id="senhas">Passwords</h3>
+<p>The form has two passwords. They apply to all the machines of the image.</p>
+<figure><img src="../fig/en/senhas.webp" alt="The password fields at the end of the configureitor form"><figcaption>The password to unlock the screen (1) and the root password (2).</figcaption></figure>
+<ul>
+  <li>The server keeps only the hash of the password. Nobody can read the password after you save it, also not the administration. Thus the field always shows empty, also when a password is saved.</li>
+  <li>To change the password, type the new password and click <strong>Save</strong>. An empty field keeps the current password. You cannot remove a password in the configureitor. You can only replace it.</li>
+  <li>Each machine gets the passwords when it starts. Save the password before you start the machines, or restart the machines that are on.</li>
+  <li>If the image has no password of its own, the machines use the default password of the model, if the model has one.</li>
+  <li>If a password field has the yellow label, the organization or the Official profile sets it. See <a href="#campos-travados">Locked fields</a>.</li>
+</ul>
+<h3 id="senha-da-tela">Password to unlock the screen</h3>
+<p>This is the emergency password of the lock screen. It unlocks a machine without the server, for example when the network of the room stops during the contest. Give the password only to the room staff. Do not give it to the teams: it unlocks all the machines of the image.</p>
+<ol>
+  <li>On the locked machine, type the password. The screen does not show a field or asterisks. Type the password although you see nothing.</li>
+  <li>Push ENTER. The screen closes.</li>
+  <li>If the screen does not close, type the password again and push ENTER. The screen does not show a message when the password is incorrect.</li>
+</ol>
+<p>Use only numbers and letters without accents. The screen reads the keys with the keyboard layout of the machine. The numbers of the numeric keypad work.</p>
+<p>A machine that you unlock with the password stays unlocked until the management screen locks it again (<strong>Lock screen</strong> or <strong>Pre-contest</strong>). Until then, the management screen shows the machine as locked, because the server does not know about the unlock.</p>
+<h3 id="senha-de-root">Root password</h3>
+<p>This is the password of the <code>root</code> user on the machines. With it, the technical staff can log in on the text console (Ctrl+Alt+F3) to repair a machine. The user of the teams, <code>icpc</code>, cannot log in on the text console.</p>
+<p>On the contest sites, this field is usually locked: the organization sets the root password. If the image has no password and the model has no default, the machines keep the root password of the base image.</p>
 </section>
 
 <section id="pendrive">
@@ -225,6 +249,7 @@
 <h2>Prepare the contest</h2>
 <h3>Before the contest</h3>
 <ol>
+  <li>Before you start the machines, save the <a href="#senha-da-tela">password to unlock the screen</a> in the configureitor. If the field is locked, ask the organization for the password. Each machine gets the password when it starts.</li>
   <li>Start all the machines in the room on the day before the contest. Make sure that all the machines show on the management screen. Make sure that no machine has a red home value.</li>
   <li>In the <strong>Teams</strong> view, make sure that each machine has the correct team. See <a href="#times">Teams and logos</a>.</li>
   <li>On the day of the contest, click <strong>Select all</strong>. Then click <strong>Pre-contest</strong>.</li>
@@ -425,6 +450,7 @@
   <li>Click <strong>Save</strong>.</li>
 </ol>
 <p class="nota">On an Official image, a field with a lock uses the default of the model. To change all the Official images, change the default here. To change only one image, the administration changes the field in the configureitor of that image. To make the image use the model again, save the default value there. A value that the owner saved when the image was Free does not apply when the image is Official.</p>
+<p>For a password field, type the password in <strong>Default value</strong> and click <strong>Save</strong>. The model keeps only the hash, and the field shows empty again. A password that the administration saves for one image does not go back to the default of the model. You can only replace it with a different password. See <a href="#senhas">Passwords</a>.</p>
 </section>
 
 <section id="camadas">
@@ -512,6 +538,7 @@
 <h2>Lock screen themes</h2>
 <p>The lock screen covers a locked machine and shows the site, the seat, the team and the logo. The <code>/lock/</code> page shows a preview of each theme. You select the theme in the <strong>Lock screen theme</strong> field of the <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/en/tela-de-bloqueio.webp" alt="The preview of the lock screen themes"><figcaption>The available themes.</figcaption></figure>
+<p>When there is no network, the room staff can unlock a machine with the <a href="#senha-da-tela">password to unlock the screen</a>.</p>
 </section>
 
 <section id="problemas">
@@ -522,6 +549,8 @@
 <p>The person who manages the image can find the links on the image page, in the <strong>Access</strong> section. Do not replace the token only for this. A new token stops the links that you already gave.</p>
 <h3>I unlocked the room and some machines stay locked</h3>
 <p>These machines have low disk space in the home. See <a href="#precontest">Prepare the contest</a>.</p>
+<h3>The network stopped and the machines stay locked</h3>
+<p>Type the password to unlock the screen on each machine. See <a href="#senha-da-tela">Password to unlock the screen</a>.</p>
 <h3>The machine does not show on the management screen</h3>
 <p>Look at the screen of the machine. The boot screens tell the problem:</p>
 <table>
