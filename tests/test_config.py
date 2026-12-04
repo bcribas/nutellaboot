@@ -290,6 +290,51 @@ def test_o_stuff_leva_o_padrao_do_modelo_quando_trancado(data_root):
     assert "$6$" in linhas[0]
 
 
+def _linha_da_tela(imagem):
+    from server.app.services import stuffgen
+
+    # a ATRIBUIÇÃO: o stuff carrega o 20-secrets.sh, que tem uma linha
+    # NB_LOCK_FALLBACK_HASH='${NB_LOCK_FALLBACK_HASH:-}' (o hash nunca começa por $)
+    linhas = [
+        l
+        for l in stuffgen.render(imagem).splitlines()
+        if l.startswith("NB_LOCK_FALLBACK_HASH='") and not l.startswith("NB_LOCK_FALLBACK_HASH='$")
+    ]
+    return linhas[0].split("=", 1)[1].strip("'") if linhas else ""
+
+
+def test_a_senha_da_tela_do_modelo_chega_a_maquina(data_root):
+    """O defeito de 12/2026: a organização punha a senha de emergência da tela
+    no padrão do modelo, com cadeado, e o stuff só lia o hash da própria
+    imagem. 44 das 46 imagens da produção ficaram sem senha nenhuma."""
+    from server.app.services import store
+
+    _modelo_padrao(data_root)
+    store.set_schema_field("t", "LOCK_FALLBACK_PASSWORD", {"default": "da-organizacao", "locked": True})
+    store.create_site_image("sala5", "S", "t")  # Oficial
+    store.create_site_image("sala6", "S", "t", unlocked=True)
+
+    # Oficial: o padrão do modelo, no formato que o agente confere
+    h = _linha_da_tela("sala5")
+    assert cfg.check_password(h, "da-organizacao") and not cfg.check_password(h, "outra")
+    # a administração dá outra a esta imagem
+    cfg.write_values("sala5", {"LOCK_FALLBACK_PASSWORD": "so-desta-sede"}, is_admin=True)
+    assert cfg.check_password(_linha_da_tela("sala5"), "so-desta-sede")
+
+    # Livre: sem senha própria, a do modelo; com, a própria
+    assert cfg.check_password(_linha_da_tela("sala6"), "da-organizacao")
+    cfg.write_values("sala6", {"LOCK_FALLBACK_PASSWORD": "do-dono"}, is_admin=False)
+    assert cfg.check_password(_linha_da_tela("sala6"), "do-dono")
+
+
+def test_sem_senha_da_tela_a_variavel_nao_sai(data_root):
+    from server.app.services import store
+
+    _modelo_padrao(data_root)
+    store.create_site_image("sala7", "S", "t", unlocked=True)
+    assert _linha_da_tela("sala7") == ""
+
+
 def test_sem_senha_configurada_o_shadow_nao_e_tocado(data_root):
     from server.app.services import store, stuffgen
 

@@ -319,7 +319,11 @@ Notas que economizam depuração:
   guardado como hash e **não sai pela API**: nem no `schema` de
   `GET /models/{n}` e das escritas que devolvem o modelo, nem no de
   `GET /config`, nem no `GET …/schema`. No lugar vem `has_default: true|false`.
-  Só o `stuff` da sede recebe o hash (`NB_ROOT_PW_HASH`). O hash de root é um
+  Só o `stuff` da sede recebe o hash (`NB_ROOT_PW_HASH`, `NB_LOCK_FALLBACK_HASH`),
+  pela regra dos outros campos: o da imagem, senão o padrão do modelo; com o
+  cadeado numa imagem Oficial, o que a administração deu à imagem, senão o
+  padrão. Em branco no configureitor mantém a senha atual, e não há como
+  apagá-la por ali. O hash de root é um
   `$6$` da senha que a organização escolheu: com ele, o token de uma sede
   quebrava a senha offline.
 - Modelo sem camada nenhuma gera uma site-image que **não boota**; a criação

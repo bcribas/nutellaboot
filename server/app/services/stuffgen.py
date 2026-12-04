@@ -147,33 +147,39 @@ def render(image_id: str) -> str:
             continue  # os hashes de senha saem com nome próprio, abaixo
         lines.append(f"{name}={_render_value(values[name], seps.get(name, SEP_PADRAO))}")
 
-    lockhash = raw.get("LOCK_FALLBACK_PASSWORD_HASH", "")
+    # A senha da tela (o agente confere) e a de root (o `60-polkit.sh` reescreve
+    # a linha do root no /etc/shadow): sem nenhuma, a variável não sai, e a
+    # máquina não tem senha de emergência / o shadow da base não é tocado.
+    lockhash = _hash_da_senha(image_id, raw, "LOCK_FALLBACK_PASSWORD")
     if lockhash:
         lines.append(f"NB_LOCK_FALLBACK_HASH={_sh_quote(lockhash)}")
-
-    # Senha de root: o da sede, ou o padrão do modelo. Trancado, o do modelo
-    # vale SEMPRE — é a mesma regra dos outros campos, e é o que "a sede não
-    # troca" quer dizer. Sem nenhum dos dois a variável não sai, e o
-    # `60-polkit.sh` não encosta no /etc/shadow da imagem base.
-    #
-    # O consumidor existe desde sempre (`60-polkit.sh` reescreve a linha do
-    # root a partir de NB_ROOT_PW_HASH); o que nunca existiu era esta linha.
-    campo_root = next(
-        (f for f in config.schema_for(image_id).get("fields", []) if f.get("key") == "ROOT_PASSWORD"),
-        None,
-    )
-    roothash = ""
-    if campo_root:
-        padrao = campo_root.get("default_hash", "")
-        propria = raw.get("ROOT_PASSWORD_HASH", "")
-        # a MESMA condição de effective_values: a imagem marcada `unlocked`
-        # manda na própria configuração, cadeado do modelo ou não
-        unlocked = bool((store.get_site_image(image_id) or {}).get("unlocked"))
-        travado = campo_root.get("locked") and not unlocked
-        # trancado: o que a administração deu a esta imagem, senão o do modelo
-        fixa = config.valores_da_administracao(image_id).get("ROOT_PASSWORD_HASH", "")
-        roothash = (fixa or padrao) if travado else (propria or padrao)
+    roothash = _hash_da_senha(image_id, raw, "ROOT_PASSWORD")
     if roothash:
         lines.append(f"NB_ROOT_PW_HASH={_sh_quote(roothash)}")
 
     return "\n".join(["\n".join(lines), "", _corpo_dos_modulos()]) + "\n"
+
+
+def _hash_da_senha(image_id: str, raw: dict, chave: str) -> str:
+    """O hash que a máquina recebe para um campo de senha: o da imagem, ou o
+    padrão do modelo. Trancado, vale o que a administração deu a esta imagem,
+    senão o do modelo: é a regra dos outros campos, e é o que "a sede não
+    troca" quer dizer.
+
+    A senha da tela lia só o hash da própria imagem, de agosto a dezembro de
+    2026: a organização punha a senha no padrão do modelo, com cadeado, e 44
+    das 46 imagens da produção ficaram sem senha de emergência, caladas."""
+    campo = next(
+        (f for f in config.schema_for(image_id).get("fields", []) if f.get("key") == chave),
+        None,
+    )
+    propria = raw.get(f"{chave}_HASH", "")
+    if campo is None:
+        return propria
+    padrao = campo.get("default_hash", "")
+    # a MESMA condição de effective_values: a imagem marcada `unlocked`
+    # manda na própria configuração, cadeado do modelo ou não
+    unlocked = bool((store.get_site_image(image_id) or {}).get("unlocked"))
+    if campo.get("locked") and not unlocked:
+        return config.valores_da_administracao(image_id).get(f"{chave}_HASH", "") or padrao
+    return propria or padrao
