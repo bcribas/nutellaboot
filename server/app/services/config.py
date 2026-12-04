@@ -336,9 +336,12 @@ def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
                 if value is None:
                     # apagar a senha DESTA imagem: ela volta à do modelo, se
                     # houver. É o único jeito de desfazer, já que em branco
-                    # mantém; na Oficial trancada, apaga a que a administração deu
+                    # mantém. O que a administração deu só sai com o campo
+                    # trancado (o espelho de gravar): o dono de uma imagem
+                    # Livre não apaga o que vale quando ela voltar a Oficial
                     values.pop(f"{key}_HASH", None)
-                    fixos.pop(f"{key}_HASH", None)
+                    if travado:
+                        fixos.pop(f"{key}_HASH", None)
                     continue
                 values[f"{key}_HASH"] = hash_do_campo(field, _coerce(field, value))
                 if travado:

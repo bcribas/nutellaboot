@@ -372,6 +372,24 @@ def test_a_administracao_apaga_a_senha_que_deu_a_imagem_oficial(data_root, img):
     assert cfg.valores_da_administracao("testes3") == {}
 
 
+def test_o_dono_da_imagem_livre_nao_apaga_a_senha_da_administracao(data_root, img):
+    """O espelho de gravar: o que a administração deu à imagem Oficial só sai
+    com o campo trancado. Com a imagem Livre, o dono apaga só a dele, e a da
+    administração volta a valer quando a imagem voltar a Oficial."""
+    from server.app.services import store
+
+    store.set_schema_field("t", "ROOT_PASSWORD", {"default": "da-organizacao", "locked": True})
+    cfg.write_values("testes3", {"ROOT_PASSWORD": "so-desta-sede"}, is_admin=True)
+    dada = cfg.valores_da_administracao("testes3")["ROOT_PASSWORD_HASH"]
+    info = fsdb.read_json(data_root / "site-images" / "testes3" / "image.json")
+    info["unlocked"] = True
+    fsdb.write_json(data_root / "site-images" / "testes3" / "image.json", info)
+    cfg.write_values("testes3", {"ROOT_PASSWORD": None}, is_admin=False)
+    assert cfg.valores_da_administracao("testes3")["ROOT_PASSWORD_HASH"] == dada
+    _oficial(data_root)
+    assert cfg.senha_efetiva("testes3", "ROOT_PASSWORD") == (dada, "image")
+
+
 def test_apagar_a_senha_padrao_do_modelo(client, img, admin_key):
     """O console manda null para apagar: "" é o "não mexi" do Salvar dele."""
     from server.app.services import store

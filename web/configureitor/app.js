@@ -115,9 +115,14 @@ function renderPassword(field, locked) {
     : estado === "model" ? t("password_state_model")
     : t(SEM_SENHA[field.key] || "password_state_none");
   div.appendChild(linha);
+  // a tela é redesenhada ao trocar de idioma: ela mostra o que `values` vai
+  // mandar no Salvar (a senha digitada, ou o "apagar" marcado)
+  if (typeof values[field.key] === "string") input.value = values[field.key];
   if (estado === "image" && !locked) {
     const apagar = document.createElement("input");
     apagar.type = "checkbox";
+    apagar.checked = values[field.key] === null;
+    input.disabled = apagar.checked;
     apagar.onchange = () => {
       input.disabled = apagar.checked;
       if (apagar.checked) input.value = "";
