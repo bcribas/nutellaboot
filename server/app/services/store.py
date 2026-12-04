@@ -225,7 +225,12 @@ def set_schema_field(name: str, key: str, patch: dict) -> dict:
             from .config import ConfigError, _coerce, hash_do_campo
 
             try:
-                valor = _coerce(alvo, patch["default"])
+                # senha: null (ou "") apaga o padrão; o console manda null,
+                # porque "" é o "não mexi" do Salvar dele
+                bruto = patch["default"]
+                if alvo.get("type") == "password" and bruto is None:
+                    bruto = ""
+                valor = _coerce(alvo, bruto)
                 if alvo.get("type") == "password":
                     # senha em claro NÃO fica no schema.json: o console lê o
                     # arquivo inteiro, e o padrão de um campo de senha é

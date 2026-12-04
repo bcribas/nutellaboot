@@ -54,7 +54,7 @@ def schema_for(image_id: str) -> dict:
 
 
 def _com_padroes(schema: dict) -> dict:
-    from .default_schema import build_default_schema
+    from .default_schema import AJUDAS_ANTIGAS, build_default_schema
 
     campos = schema.setdefault("fields", [])
     padrao = {f["key"]: f for f in build_default_schema().get("fields", [])}
@@ -68,6 +68,8 @@ def _com_padroes(schema: dict) -> dict:
         for chave in DITADOS_PELO_PADRAO:
             if chave in base:
                 f[chave] = base[chave]
+        if f.get("help") in AJUDAS_ANTIGAS.get(f.get("key"), ()):
+            f["help"] = base["help"]
 
     # CAMPO NOVO do esquema padrão entra nos modelos que já existem.
     #
@@ -270,6 +272,41 @@ def valores_da_administracao(image_id: str) -> dict:
     return dict(conf.get("admin_locked") or {})
 
 
+def senha_efetiva(image_id: str, chave: str) -> tuple[str, str]:
+    """(hash, origem) da senha que a máquina recebe: a da imagem ("image"), o
+    padrão do modelo ("model") ou nenhuma (""). Trancado numa imagem Oficial,
+    vale a que a administração deu a esta imagem, senão o padrão: é a regra dos
+    outros campos, e é o que "a sede não troca" quer dizer.
+
+    A senha da tela lia só o hash da própria imagem, de agosto a dezembro de
+    2026: a organização punha a senha no padrão do modelo, com cadeado, e 44
+    das 46 imagens da produção ficaram sem senha de emergência, caladas."""
+    campo = _field_map(schema_for(image_id)).get(chave)
+    propria = config_values(image_id).get(f"{chave}_HASH", "")
+    if campo is None:
+        return (propria, "image") if propria else ("", "")
+    padrao = campo.get("default_hash", "")
+    # a MESMA condição de effective_values: a imagem marcada `unlocked`
+    # manda na própria configuração, cadeado do modelo ou não
+    unlocked = bool((get_site_image(image_id) or {}).get("unlocked"))
+    if campo.get("locked") and not unlocked:
+        propria = valores_da_administracao(image_id).get(f"{chave}_HASH", "")
+    if propria:
+        return propria, "image"
+    return (padrao, "model") if padrao else ("", "")
+
+
+def estado_das_senhas(image_id: str) -> dict:
+    """{campo: "image" | "model" | "none"} para a tela: o campo de senha vem
+    sempre vazio (só o hash existe), e sem isto ninguém sabia se a sala tinha
+    senha de emergência."""
+    return {
+        f["key"]: senha_efetiva(image_id, f["key"])[1] or "none"
+        for f in schema_for(image_id).get("fields", [])
+        if f.get("type") == "password"
+    }
+
+
 def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
     schema = schema_for(image_id)
     fields = _field_map(schema)
@@ -295,6 +332,13 @@ def write_values(image_id: str, incoming: dict, *, is_admin: bool) -> dict:
             if field.get("type") == "password":
                 # em branco = manter a senha atual
                 if value == "":
+                    continue
+                if value is None:
+                    # apagar a senha DESTA imagem: ela volta à do modelo, se
+                    # houver. É o único jeito de desfazer, já que em branco
+                    # mantém; na Oficial trancada, apaga a que a administração deu
+                    values.pop(f"{key}_HASH", None)
+                    fixos.pop(f"{key}_HASH", None)
                     continue
                 values[f"{key}_HASH"] = hash_do_campo(field, _coerce(field, value))
                 if travado:

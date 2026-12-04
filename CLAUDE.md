@@ -586,7 +586,9 @@ O ambiente de teste tem um nginx externo que faz proxy de
   `config.DITADOS_PELO_PADRAO`: vale a do padrão POR CIMA do arquivo. Com "o
   arquivo vence", afrouxar a regra do allowlist para aceitar o `_` do nome que
   o MOJ gera não chegou a nenhum modelo, porque o `completar_esquemas` já tinha
-  gravado a regra antiga em todos.
+  gravado a regra antiga em todos. Texto (`label`, `help`) é do modelo: mudar
+  o do padrão não chega a modelo nenhum. Texto do padrão que estava ERRADO vai
+  para `default_schema.AJUDAS_ANTIGAS`, e só a cópia idêntica é trocada.
 - **O padrão de senha do formulário é hash, e hash não sai pela API.** O
   `default_hash` do `ROOT_PASSWORD` é o `$6$` da senha de root da organização,
   e o `GET /config` o entregava ao token da sede, que o quebrava offline. O

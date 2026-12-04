@@ -52,6 +52,8 @@ async def get_config(image: str, p=Depends(auth.require_image_access())) -> dict
         },
         "schema": cfg.esquema_publico(cfg.schema_for(image)),
         "values": cfg.effective_values(image),
+        # o campo de senha vem sempre vazio: isto diz o que vale hoje
+        "passwords": cfg.estado_das_senhas(image),
         "wallpaper": wallpaper,
         "can_edit_locked": can_edit_locked,
         "locked_by": locked_by,
@@ -75,7 +77,7 @@ async def put_config(
     # o evento existia no catálogo desde o começo e nunca era emitido: quem
     # inscrevesse um webhook em config.updated não recebia nada
     eventos.publicar(image, "config.updated", {"keys": sorted(applied)})
-    return {"ok": True, "values": applied}
+    return {"ok": True, "values": applied, "passwords": cfg.estado_das_senhas(image)}
 
 
 @router.get("/site-images/{image}/wallpaper")

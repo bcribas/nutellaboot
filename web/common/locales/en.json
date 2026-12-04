@@ -800,5 +800,14 @@
   "usb_kernel_name": "Name",
   "usb_kernel_version": "Kernel",
   "usb_kernel_models": "Models",
-  "usb_kernel_missing": "missing"
+  "usb_kernel_missing": "missing",
+  "password_state_image": "This image has its own password.",
+  "password_state_model": "The default password of the model applies.",
+  "password_state_none": "No password is set.",
+  "password_state_none_lock": "No password is set: only the management screen can unlock the screen.",
+  "password_state_none_root": "No password is set: the root password of the base image applies.",
+  "password_remove": "Remove the password of this image",
+  "password_default_set": "A default password is set. Type to replace it.",
+  "password_default_none": "No default password",
+  "password_default_remove": "Remove the default password"
 }

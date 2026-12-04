@@ -159,12 +159,12 @@
 <p>El recuadro <strong>Sembradores</strong> lista las máquinas que están sembrando ahora. Para liberar una, haga clic en la <strong>×</strong> de la línea: la máquina termina el arranque en un minuto como máximo. En la propia máquina, presionar ENTER en la pantalla SEEDING hace lo mismo.</p>
 <h3 id="senhas">Contraseñas</h3>
 <p>El formulario tiene dos contraseñas. Valen para todas las máquinas de la imagen.</p>
-<figure><img src="../fig/es/senhas.webp" alt="Los campos de contraseña al final del formulario del configureitor"><figcaption>La contraseña para desbloquear la pantalla (1) y la contraseña de root (2).</figcaption></figure>
+<figure><img src="../fig/es/senhas.webp" alt="Los campos de contraseña al final del formulario del configureitor"><figcaption>La contraseña para desbloquear la pantalla (1), la contraseña de root (2) y la opción de borrar la contraseña de esta imagen (3).</figcaption></figure>
 <ul>
-  <li>El servidor guarda solo el hash de la contraseña. Nadie puede leer la contraseña después, ni la administración. Por eso el campo aparece siempre vacío, también cuando hay una contraseña guardada.</li>
-  <li>Para cambiar la contraseña, escriba la nueva y haga clic en <strong>Guardar</strong>. El campo vacío mantiene la contraseña actual. No es posible borrar una contraseña en el configureitor, solo cambiarla.</li>
+  <li>El servidor guarda solo el hash de la contraseña. Nadie puede leer la contraseña después, ni la administración. Por eso el campo aparece siempre vacío. La línea debajo del campo dice qué vale: una contraseña guardada en esta imagen, la contraseña predeterminada del modelo, o ninguna.</li>
+  <li>Para cambiar la contraseña, escriba la nueva y haga clic en <strong>Guardar</strong>. El campo vacío mantiene la contraseña actual.</li>
+  <li>Para borrar la contraseña de esta imagen, marque <strong>Borrar la contraseña de esta imagen</strong> (3) y haga clic en <strong>Guardar</strong>. La imagen vuelve a usar la contraseña predeterminada del modelo, si el modelo tiene una.</li>
   <li>Cada máquina recibe las contraseñas al arrancar. Guarde la contraseña antes de encender las máquinas, o reinicie las que ya están encendidas.</li>
-  <li>Mientras la imagen no guarda una contraseña propia, vale la contraseña predeterminada del modelo, si el modelo tiene una.</li>
   <li>Un campo de contraseña con la etiqueta amarilla lo decide la organización o el perfil Oficial. Vea <a href="#campos-travados">Campos bloqueados</a>.</li>
 </ul>
 <h3 id="senha-da-tela">Contraseña para desbloquear la pantalla</h3>
@@ -450,7 +450,9 @@
   <li>Haga clic en <strong>Guardar</strong>.</li>
 </ol>
 <p class="nota">En una imagen Oficial, un campo con candado usa el valor predeterminado del modelo. Para cambiar todas las imágenes Oficiales, cambie el valor predeterminado aquí. Para cambiar solo una imagen, la administración cambia el campo en el configureitor de esa imagen; para que vuelva a seguir el modelo, guarde allí el valor predeterminado. Lo que el dueño guardó con la imagen Libre no vale cuando la imagen es Oficial.</p>
-<p>En un campo de contraseña, escriba la contraseña en <strong>Valor predeterminado</strong> y haga clic en <strong>Guardar</strong>. El modelo guarda solo el hash, y el campo vuelve vacío. La contraseña que la administración guarda para una imagen no vuelve al valor predeterminado del modelo: solo se puede cambiar por otra. Vea <a href="#senhas">Contraseñas</a>.</p>
+<p>En un campo de contraseña, escriba la contraseña en <strong>Valor predeterminado</strong> (1) y haga clic en <strong>Guardar</strong>. El modelo guarda solo el hash: el campo vuelve vacío y dice si hay una contraseña predeterminada. Para borrar la contraseña predeterminada, marque <strong>Borrar la contraseña predeterminada</strong> (2) y haga clic en <strong>Guardar</strong>.</p>
+<figure><img src="../fig/es/modelo-senha.webp" alt="Los campos de contraseña en el formulario del modelo"><figcaption>El valor predeterminado de una contraseña (1) y la opción de borrarlo (2).</figcaption></figure>
+<p>Para que una imagen vuelva a la contraseña predeterminada del modelo, borre la contraseña de la imagen en el configureitor. Vea <a href="#senhas">Contraseñas</a>.</p>
 </section>
 
 <section id="camadas">

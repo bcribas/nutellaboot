@@ -159,12 +159,12 @@
 <p>A caixa <strong>Semeadores</strong> lista as máquinas que estão semeando agora. Para soltar uma, clique no <strong>×</strong> da linha: ela termina o boot em até um minuto. Na própria máquina, apertar ENTER na tela SEEDING faz o mesmo.</p>
 <h3 id="senhas">Senhas</h3>
 <p>O formulário tem duas senhas. Elas valem para todas as máquinas da imagem.</p>
-<figure><img src="../fig/pt/senhas.webp" alt="Os campos de senha no fim do formulário do configureitor"><figcaption>A senha para destravar a tela (1) e a senha de root (2).</figcaption></figure>
+<figure><img src="../fig/pt/senhas.webp" alt="Os campos de senha no fim do formulário do configureitor"><figcaption>A senha para destravar a tela (1), a senha de root (2) e a opção de apagar a senha desta imagem (3).</figcaption></figure>
 <ul>
-  <li>O servidor guarda só o hash da senha. Ninguém consegue ler a senha depois, nem a administração. Por isso o campo aparece sempre vazio, também quando há uma senha gravada.</li>
-  <li>Para trocar a senha, digite a senha nova e clique em <strong>Salvar</strong>. O campo vazio mantém a senha atual. Não é possível apagar uma senha pelo configureitor, só trocar.</li>
+  <li>O servidor guarda só o hash da senha. Ninguém consegue ler a senha depois, nem a administração. Por isso o campo aparece sempre vazio. A linha embaixo do campo diz o que vale: uma senha gravada nesta imagem, a senha padrão do modelo, ou nenhuma.</li>
+  <li>Para trocar a senha, digite a senha nova e clique em <strong>Salvar</strong>. O campo vazio mantém a senha atual.</li>
+  <li>Para apagar a senha desta imagem, marque <strong>Apagar a senha desta imagem</strong> (3) e clique em <strong>Salvar</strong>. A imagem volta a usar a senha padrão do modelo, se o modelo tem uma.</li>
   <li>Cada máquina recebe as senhas no boot. Grave a senha antes de ligar as máquinas, ou reinicie as que já estão ligadas.</li>
-  <li>Enquanto a imagem não grava uma senha própria, vale a senha padrão do modelo, se o modelo tem uma.</li>
   <li>Um campo de senha com a etiqueta amarela é decidido pela organização ou pelo perfil Oficial. Veja <a href="#campos-travados">Campos travados</a>.</li>
 </ul>
 <h3 id="senha-da-tela">Senha para destravar a tela</h3>
@@ -450,7 +450,9 @@
   <li>Clique em <strong>Salvar</strong>.</li>
 </ol>
 <p class="nota">Numa imagem Oficial, um campo com cadeado usa o padrão do modelo. Para mudar todas as imagens Oficiais, mude o padrão aqui. Para mudar só uma imagem, a administração muda o campo no configureitor daquela imagem; para ela voltar a seguir o modelo, grave lá o valor padrão. O que o dono salvou com a imagem Livre não vale depois que ela é Oficial.</p>
-<p>Num campo de senha, digite a senha no <strong>Valor padrão</strong> e clique em <strong>Salvar</strong>. O modelo guarda só o hash, e o campo volta vazio. A senha que a administração grava para uma imagem não volta ao padrão do modelo: ela só pode ser trocada por outra. Veja <a href="#senhas">Senhas</a>.</p>
+<p>Num campo de senha, digite a senha no <strong>Valor padrão</strong> (1) e clique em <strong>Salvar</strong>. O modelo guarda só o hash: o campo volta vazio e diz se há uma senha padrão. Para apagar a senha padrão, marque <strong>Apagar a senha padrão</strong> (2) e clique em <strong>Salvar</strong>.</p>
+<figure><img src="../fig/pt/modelo-senha.webp" alt="Os campos de senha no formulário do modelo"><figcaption>O valor padrão de uma senha (1) e a opção de apagá-lo (2).</figcaption></figure>
+<p>Para uma imagem voltar à senha padrão do modelo, apague a senha dela no configureitor. Veja <a href="#senhas">Senhas</a>.</p>
 </section>
 
 <section id="camadas">

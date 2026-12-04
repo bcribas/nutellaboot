@@ -239,6 +239,10 @@ def semear(srv: Servidor) -> dict:
     esquema = ok(adm.get(f"/api/v1/models/{MODELO}")).get("schema", {})
     conhecidos = {f["key"] for f in esquema.get("fields", [])}
     ok(adm.put(f"/api/v1/models/{MODELO}/schema/locks", json={"locks": {k: True for k in travas if k in conhecidos}}))
+    # a senha de emergência da organização, no padrão do modelo (a figura
+    # "senhas" mostra "vale a senha padrão do modelo")
+    campo = "LOCK_FALLBACK_PASSWORD"
+    ok(adm.patch(f"/api/v1/models/{MODELO}/schema/fields/{campo}", json={"default": "exemplo-1234"}))
 
     # a sede da maratona (da administração: id começa por dígito)
     sede = ok(adm.post("/api/v1/site-images", json={"id": SEDE, "fullname": "Sede Exemplo", "model": MODELO}))
@@ -273,6 +277,7 @@ def semear(srv: Servidor) -> dict:
     sub = httpx.Client(base_url=srv.url, headers={"Authorization": f"Bearer {conv}"}, timeout=30)
     lab = ok(sub.post("/api/v1/site-images", json={"id": LAB, "fullname": "Laboratório de Exemplo", "model": MODELO, "unlocked": False}))
     livre = ok(sub.post("/api/v1/site-images", json={"id": LAB_LIVRE, "fullname": "Sala de Aulas", "model": MODELO, "unlocked": True}))
+    ok(sub.put(f"/api/v1/site-images/{LAB_LIVRE}/config", json={"values": {"ROOT_PASSWORD": "exemplo-root"}}))
     maq_lab = httpx.Client(base_url=srv.url, headers={"X-NB-Machine-Key": lab["machine_key"]}, timeout=30)
     for n in range(1, 7):
         m = mac(n, 1)
@@ -334,8 +339,8 @@ figura("configureitor-topo", "anon", "/configureitor/?id={sede}&tk={token_sede}"
        marcas=[("#gohot", 1), ("#wallcard", 2), ("#form", 3)])
 SENHA = ".field:has(input[type=password])"
 figura("senhas", "anon", "/configureitor/?id={lab_livre}&tk={token_lab_livre}", "#form .field",
-       antes=ROLAR % ("#form " + SENHA), marcas=[(f"#form {SENHA} input", 1), (f"#form {SENHA} ~ {SENHA} input", 2)],
-       altura=520)
+       antes=ROLAR % ("#form " + SENHA), altura=560,
+       marcas=[(f"#form {SENHA} input", 1), (f"#form {SENHA} ~ {SENHA} input", 2), (f"#form {SENHA} ~ {SENHA} label", 3)])
 figura("pendrive", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#usbcard .usb table", recorte="#usbcard")
 figura("hotconfig", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
        marcas=[("#views", 1), ("#alertbar .arow", 2), ("#filters", 3), ("#actionbar", 4),
@@ -367,6 +372,10 @@ figura("acesso", "sub", "/admin/#imagens/{lab}/acesso", "#vista[data-pronto='1']
 # Administração
 figura("modelo-formulario", "admin", "/admin/#modelos/{modelo}", "#vista[data-pronto='1'] #s-formulario",
        antes=ROLAR % "#s-formulario", marcas=[("#s-formulario input[type=checkbox]", 1)])
+LINHA_SENHA = "#s-formulario tr:has(input[type=password])"
+figura("modelo-senha", "admin", "/admin/#modelos/{modelo}", "#vista[data-pronto='1'] #s-formulario",
+       antes=ROLAR % LINHA_SENHA, altura=360,
+       marcas=[(f"{LINHA_SENHA} input[type=password]", 1), (f"{LINHA_SENHA} input[type=password] ~ label", 2)])
 figura("modelos", "admin", "/admin/#modelos/{modelo}", "#vista[data-pronto='1'] #s-camadas",
        marcas=[("#s-geral", 1), ("#s-camadas", 2)])
 figura("chaves", "admin", "/admin/#chaves", "#vista[data-pronto='1'] #s-servico",

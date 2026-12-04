@@ -159,12 +159,12 @@
 <p>The <strong>Seeders</strong> box shows the machines that seed now. To release a machine, click the <strong>×</strong> on its row. The machine completes the boot in one minute or less. On the machine, you can also push ENTER on the SEEDING screen to do the same thing.</p>
 <h3 id="senhas">Passwords</h3>
 <p>The form has two passwords. They apply to all the machines of the image.</p>
-<figure><img src="../fig/en/senhas.webp" alt="The password fields at the end of the configureitor form"><figcaption>The password to unlock the screen (1) and the root password (2).</figcaption></figure>
+<figure><img src="../fig/en/senhas.webp" alt="The password fields at the end of the configureitor form"><figcaption>The password to unlock the screen (1), the root password (2) and the option to remove the password of this image (3).</figcaption></figure>
 <ul>
-  <li>The server keeps only the hash of the password. Nobody can read the password after you save it, also not the administration. Thus the field always shows empty, also when a password is saved.</li>
-  <li>To change the password, type the new password and click <strong>Save</strong>. An empty field keeps the current password. You cannot remove a password in the configureitor. You can only replace it.</li>
+  <li>The server keeps only the hash of the password. Nobody can read the password after you save it, also not the administration. Thus the field always shows empty. The line below the field tells which password applies: a password of this image, the default password of the model, or no password.</li>
+  <li>To change the password, type the new password and click <strong>Save</strong>. An empty field keeps the current password.</li>
+  <li>To remove the password of this image, select <strong>Remove the password of this image</strong> (3) and click <strong>Save</strong>. The image then uses the default password of the model, if the model has one.</li>
   <li>Each machine gets the passwords when it starts. Save the password before you start the machines, or restart the machines that are on.</li>
-  <li>If the image has no password of its own, the machines use the default password of the model, if the model has one.</li>
   <li>If a password field has the yellow label, the organization or the Official profile sets it. See <a href="#campos-travados">Locked fields</a>.</li>
 </ul>
 <h3 id="senha-da-tela">Password to unlock the screen</h3>
@@ -450,7 +450,9 @@
   <li>Click <strong>Save</strong>.</li>
 </ol>
 <p class="nota">On an Official image, a field with a lock uses the default of the model. To change all the Official images, change the default here. To change only one image, the administration changes the field in the configureitor of that image. To make the image use the model again, save the default value there. A value that the owner saved when the image was Free does not apply when the image is Official.</p>
-<p>For a password field, type the password in <strong>Default value</strong> and click <strong>Save</strong>. The model keeps only the hash, and the field shows empty again. A password that the administration saves for one image does not go back to the default of the model. You can only replace it with a different password. See <a href="#senhas">Passwords</a>.</p>
+<p>For a password field, type the password in <strong>Default value</strong> (1) and click <strong>Save</strong>. The model keeps only the hash. The field shows empty again and tells if a default password is set. To remove the default password, select <strong>Remove the default password</strong> (2) and click <strong>Save</strong>.</p>
+<figure><img src="../fig/en/modelo-senha.webp" alt="The password fields in the form of the model"><figcaption>The default value of a password (1) and the option to remove it (2).</figcaption></figure>
+<p>To make an image use the default password of the model again, remove the password of the image in the configureitor. See <a href="#senhas">Passwords</a>.</p>
 </section>
 
 <section id="camadas">

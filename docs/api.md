@@ -322,8 +322,9 @@ Notas que economizam depuração:
   Só o `stuff` da sede recebe o hash (`NB_ROOT_PW_HASH`, `NB_LOCK_FALLBACK_HASH`),
   pela regra dos outros campos: o da imagem, senão o padrão do modelo; com o
   cadeado numa imagem Oficial, o que a administração deu à imagem, senão o
-  padrão. Em branco no configureitor mantém a senha atual, e não há como
-  apagá-la por ali. O hash de root é um
+  padrão. No `PUT …/config`, `""` mantém a senha atual e `null` apaga a da
+  imagem (na Oficial trancada, a que a administração deu), que volta ao padrão
+  do modelo. No `PATCH …/schema/fields/{key}`, `null` (ou `""`) apaga o padrão. O hash de root é um
   `$6$` da senha que a organização escolheu: com ele, o token de uma sede
   quebrava a senha offline.
 - Modelo sem camada nenhuma gera uma site-image que **não boota**; a criação
@@ -401,8 +402,8 @@ imagem e devolve as credenciais para repassar.
 
 | Método | Caminho | Cred. | Corpo | Resposta |
 |---|---|---|---|---|
-| GET | `/api/v1/site-images/{img}/config` | C, I | — | `{image, schema, values, wallpaper, can_edit_locked, locked_by, can_edit_wallpaper}`. `locked_by` diz quem trava os campos `locked`: `organization` (sede da administração), `profile` (imagem Oficial de sub-admin cujo convite deixa o dono passar para Livre) ou `invite` (convite Oficial: só a administração muda) |
-| PUT | `/api/v1/site-images/{img}/config` | C, I, S`config:write` | `{values:{…}}` | `{ok, values}` |
+| GET | `/api/v1/site-images/{img}/config` | C, I | — | `{image, schema, values, passwords, wallpaper, can_edit_locked, locked_by, can_edit_wallpaper}`. `passwords` é `{campo de senha: "image" \| "model" \| "none"}`: de onde vem a senha que a máquina recebe (o hash nunca sai). `locked_by` diz quem trava os campos `locked`: `organization` (sede da administração), `profile` (imagem Oficial de sub-admin cujo convite deixa o dono passar para Livre) ou `invite` (convite Oficial: só a administração muda) |
+| PUT | `/api/v1/site-images/{img}/config` | C, I, S`config:write` | `{values:{…}}`; senha `""` mantém, `null` apaga | `{ok, values, passwords}` |
 | PUT | `/api/v1/site-images/{img}/wallpaper` | C, I, S`config:write` | multipart `file` | `{md5, size, filename, content_type}` |
 | DELETE | `/api/v1/site-images/{img}/wallpaper` | C, I, S`config:write` | — | `204` |
 | GET | `/api/v1/site-images/{img}/wallpaper` | C, I (`?tk=` ou cookie) | — | o arquivo, para a prévia |

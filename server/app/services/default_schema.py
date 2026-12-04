@@ -36,6 +36,25 @@ def _t(pt: str, en: str, es: str) -> dict:
     return {"pt": pt, "en": en, "es": es}
 
 
+# Ajuda que o padrão já teve e que estava ERRADA. O texto é do modelo (o console
+# o edita), então só a cópia idêntica à antiga é trocada pela atual
+# (`config._com_padroes`); texto que alguém escreveu fica.
+AJUDAS_ANTIGAS = {
+    "ROOT_PASSWORD": [
+        # "em branco não altera a base": em branco mantém a senha atual, e o
+        # padrão do modelo vale antes da base
+        _t(
+            "Em branco, a senha de root da imagem base não é alterada. "
+            "Guardada só como hash, no formato do /etc/shadow.",
+            "Blank leaves the base image's root password untouched. "
+            "Stored only as a hash, in /etc/shadow format.",
+            "En blanco, la contraseña de root de la imagen base no se altera. "
+            "Guardada solo como hash, en el formato de /etc/shadow.",
+        ),
+    ],
+}
+
+
 def build_default_schema() -> dict:
     return {
         "version": 1,
@@ -342,12 +361,15 @@ def build_default_schema() -> dict:
                     "Contraseña de root en las máquinas",
                 ),
                 "help": _t(
-                    "Em branco, a senha de root da imagem base não é alterada. "
-                    "Guardada só como hash, no formato do /etc/shadow.",
-                    "Blank leaves the base image's root password untouched. "
+                    "Para o console de texto (Ctrl+Alt+F3). Em branco mantém a senha atual; sem senha "
+                    "nesta imagem nem no modelo, vale a senha de root da imagem base. Guardada só como "
+                    "hash, no formato do /etc/shadow.",
+                    "For the text console (Ctrl+Alt+F3). Blank keeps the current password; with no "
+                    "password on this image or on the model, the base image's root password applies. "
                     "Stored only as a hash, in /etc/shadow format.",
-                    "En blanco, la contraseña de root de la imagen base no se altera. "
-                    "Guardada solo como hash, en el formato de /etc/shadow.",
+                    "Para la consola de texto (Ctrl+Alt+F3). En blanco mantiene la contraseña actual; sin "
+                    "contraseña en esta imagen ni en el modelo, vale la contraseña de root de la imagen "
+                    "base. Guardada solo como hash, en el formato de /etc/shadow.",
                 ),
             },
         ],

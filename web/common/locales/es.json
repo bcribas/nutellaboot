@@ -800,5 +800,14 @@
   "usb_kernel_name": "Nombre",
   "usb_kernel_version": "Kernel",
   "usb_kernel_models": "Modelos",
-  "usb_kernel_missing": "no existe"
+  "usb_kernel_missing": "no existe",
+  "password_state_image": "Hay una contraseña guardada en esta imagen.",
+  "password_state_model": "Vale la contraseña predeterminada del modelo.",
+  "password_state_none": "No hay contraseña definida.",
+  "password_state_none_lock": "No hay contraseña definida: la pantalla solo se desbloquea desde la gestión.",
+  "password_state_none_root": "No hay contraseña definida: vale la contraseña de root de la imagen base.",
+  "password_remove": "Borrar la contraseña de esta imagen",
+  "password_default_set": "Hay una contraseña predeterminada. Escriba para cambiarla.",
+  "password_default_none": "Sin contraseña predeterminada",
+  "password_default_remove": "Borrar la contraseña predeterminada"
 }

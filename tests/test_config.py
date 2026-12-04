@@ -335,6 +335,77 @@ def test_sem_senha_da_tela_a_variavel_nao_sai(data_root):
     assert _linha_da_tela("sala7") == ""
 
 
+def test_a_tela_sabe_o_que_vale_em_cada_senha(client, img, h_img):
+    """O campo de senha vem sempre vazio (só o hash existe): `passwords` diz se
+    há senha na imagem, se vale a do modelo ou se não há nenhuma. E null apaga,
+    porque em branco mantém a atual."""
+    from server.app.services import store
+
+    url = "/api/v1/site-images/testes3/config"
+    assert client.get(url, headers=h_img).json()["passwords"] == {
+        "LOCK_FALLBACK_PASSWORD": "none",
+        "ROOT_PASSWORD": "none",
+    }
+    store.set_schema_field("t", "LOCK_FALLBACK_PASSWORD", {"default": "da-organizacao"})
+    assert client.get(url, headers=h_img).json()["passwords"]["LOCK_FALLBACK_PASSWORD"] == "model"
+
+    r = client.put(url, json={"values": {"LOCK_FALLBACK_PASSWORD": "da-sede"}}, headers=h_img)
+    assert r.json()["passwords"]["LOCK_FALLBACK_PASSWORD"] == "image"
+    r = client.put(url, json={"values": {"LOCK_FALLBACK_PASSWORD": None}}, headers=h_img)
+    assert r.status_code == 200, r.text
+    assert r.json()["passwords"]["LOCK_FALLBACK_PASSWORD"] == "model"
+    assert "LOCK_FALLBACK_PASSWORD_HASH" not in store.config_values("testes3")
+    assert "HASH" not in r.text and "HASH" not in client.get(url, headers=h_img).text
+
+
+def test_a_administracao_apaga_a_senha_que_deu_a_imagem_oficial(data_root, img):
+    from server.app.services import store
+
+    store.set_schema_field("t", "ROOT_PASSWORD", {"default": "da-organizacao", "locked": True})
+    cfg.write_values("testes3", {"ROOT_PASSWORD": "so-desta-sede"}, is_admin=True)
+    assert cfg.estado_das_senhas("testes3")["ROOT_PASSWORD"] == "image"
+    # o dono da Oficial não apaga o que é da organização
+    with pytest.raises(cfg.ConfigError):
+        cfg.write_values("testes3", {"ROOT_PASSWORD": None}, is_admin=False)
+    cfg.write_values("testes3", {"ROOT_PASSWORD": None}, is_admin=True)
+    assert cfg.estado_das_senhas("testes3")["ROOT_PASSWORD"] == "model"
+    assert cfg.valores_da_administracao("testes3") == {}
+
+
+def test_apagar_a_senha_padrao_do_modelo(client, img, admin_key):
+    """O console manda null para apagar: "" é o "não mexi" do Salvar dele."""
+    from server.app.services import store
+
+    store.set_schema_field("t", "ROOT_PASSWORD", {"default": "da-organizacao"})
+    url = "/api/v1/models/t/schema/fields/ROOT_PASSWORD"
+    r = client.patch(url, json={"default": None}, headers={"Authorization": f"Bearer {admin_key}"})
+    assert r.status_code == 200, r.text
+    assert next(f for f in r.json()["fields"] if f["key"] == "ROOT_PASSWORD")["has_default"] is False
+    assert cfg.estado_das_senhas("testes3")["ROOT_PASSWORD"] == "none"
+
+
+def test_a_ajuda_errada_do_padrao_e_trocada_e_a_escrita_a_mao_fica(data_root):
+    """A ajuda do ROOT_PASSWORD dizia "em branco não altera a base", e em branco
+    mantém a senha atual. O texto é do modelo: troca-se só a cópia idêntica à
+    antiga, ao subir o servidor."""
+    from server.app.services import store
+    from server.app.services.default_schema import AJUDAS_ANTIGAS
+
+    ajudas = {"t": AJUDAS_ANTIGAS["ROOT_PASSWORD"][0], "u": {"pt": "nossa", "en": "ours", "es": "nuestra"}}
+    for nome, ajuda in ajudas.items():
+        _modelo_padrao(data_root, nome)
+        arq = data_root / "models" / nome / "schema.json"
+        esquema = fsdb.read_json(arq)
+        next(f for f in esquema["fields"] if f["key"] == "ROOT_PASSWORD")["help"] = ajuda
+        fsdb.write_json(arq, esquema)
+
+    assert store.completar_esquemas() == {"t": ["ROOT_PASSWORD.help"]}
+    ajuda = lambda n: next(f for f in store.get_schema(n)["fields"] if f["key"] == "ROOT_PASSWORD")["help"]
+    atual = next(f for f in build_default_schema()["fields"] if f["key"] == "ROOT_PASSWORD")["help"]
+    assert ajuda("t") == atual and "Ctrl+Alt+F3" in atual["pt"]
+    assert ajuda("u")["pt"] == "nossa"
+
+
 def test_sem_senha_configurada_o_shadow_nao_e_tocado(data_root):
     from server.app.services import store, stuffgen
 

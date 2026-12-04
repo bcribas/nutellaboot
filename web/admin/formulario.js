@@ -34,6 +34,32 @@ export function editorDePadrao(f, aoMudar) {
     s.onchange = () => aoMudar(s.value);
     return s;
   }
+  if (f.type === "password") {
+    // O padrão de senha é a senha da organização: caixa de senha (a de texto a
+    // mostrava na tela), e o servidor só diz `has_default`. Apagar o padrão
+    // vai como null, porque "" é o "não mexi" do Salvar, que só manda o que
+    // mudou.
+    const caixa = el("div", {});
+    const i = el("input", {
+      type: "password",
+      autocomplete: "new-password",
+      placeholder: t(f.has_default ? "password_default_set" : "password_default_none"),
+    });
+    if (typeof f.default === "string") i.value = f.default;
+    i.oninput = () => aoMudar(i.value);
+    caixa.append(i);
+    if (f.has_default) {
+      const apagar = el("input", { type: "checkbox", checked: f.default === null });
+      i.disabled = f.default === null;
+      apagar.onchange = () => {
+        i.disabled = apagar.checked;
+        if (apagar.checked) i.value = "";
+        aoMudar(apagar.checked ? null : i.value);
+      };
+      caixa.append(el("label", { class: "inline" }, apagar, " ", t("password_default_remove")));
+    }
+    return caixa;
+  }
   if (f.type === "list" && (f.options || []).length) {
     // Lista com opções (INPUT_SOURCES): o mesmo controle do configureitor,
     // ordenado, com ↑ × e +. Era uma caixa de texto partida na vírgula, e os

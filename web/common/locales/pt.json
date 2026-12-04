@@ -800,5 +800,14 @@
   "usb_kernel_name": "Nome",
   "usb_kernel_version": "Kernel",
   "usb_kernel_models": "Modelos",
-  "usb_kernel_missing": "não existe"
+  "usb_kernel_missing": "não existe",
+  "password_state_image": "Há uma senha gravada nesta imagem.",
+  "password_state_model": "Vale a senha padrão do modelo.",
+  "password_state_none": "Nenhuma senha definida.",
+  "password_state_none_lock": "Nenhuma senha definida: a tela só destrava pela gestão.",
+  "password_state_none_root": "Nenhuma senha definida: vale a senha de root da imagem base.",
+  "password_remove": "Apagar a senha desta imagem",
+  "password_default_set": "Há uma senha padrão. Digite para trocar.",
+  "password_default_none": "Sem senha padrão",
+  "password_default_remove": "Apagar a senha padrão"
 }

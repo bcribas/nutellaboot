@@ -93,7 +93,6 @@ def render(image_id: str) -> str:
     # effective_values aplica o esquema: campos bloqueados voltam ao padrão do
     # modelo mesmo que a imagem tenha salvo outro valor antes do bloqueio.
     values = dict(config.effective_values(image_id))
-    raw = store.config_values(image_id)
     # o da sede, ou o do modelo: é o md5 daqui que faz a máquina baixar, então
     # esquecer a herança neste ponto seria a sede ficar sem papel de parede
     # mesmo com o modelo tendo um
@@ -150,36 +149,12 @@ def render(image_id: str) -> str:
     # A senha da tela (o agente confere) e a de root (o `60-polkit.sh` reescreve
     # a linha do root no /etc/shadow): sem nenhuma, a variável não sai, e a
     # máquina não tem senha de emergência / o shadow da base não é tocado.
-    lockhash = _hash_da_senha(image_id, raw, "LOCK_FALLBACK_PASSWORD")
+    lockhash = config.senha_efetiva(image_id, "LOCK_FALLBACK_PASSWORD")[0]
     if lockhash:
         lines.append(f"NB_LOCK_FALLBACK_HASH={_sh_quote(lockhash)}")
-    roothash = _hash_da_senha(image_id, raw, "ROOT_PASSWORD")
+    roothash = config.senha_efetiva(image_id, "ROOT_PASSWORD")[0]
     if roothash:
         lines.append(f"NB_ROOT_PW_HASH={_sh_quote(roothash)}")
 
     return "\n".join(["\n".join(lines), "", _corpo_dos_modulos()]) + "\n"
 
-
-def _hash_da_senha(image_id: str, raw: dict, chave: str) -> str:
-    """O hash que a máquina recebe para um campo de senha: o da imagem, ou o
-    padrão do modelo. Trancado, vale o que a administração deu a esta imagem,
-    senão o do modelo: é a regra dos outros campos, e é o que "a sede não
-    troca" quer dizer.
-
-    A senha da tela lia só o hash da própria imagem, de agosto a dezembro de
-    2026: a organização punha a senha no padrão do modelo, com cadeado, e 44
-    das 46 imagens da produção ficaram sem senha de emergência, caladas."""
-    campo = next(
-        (f for f in config.schema_for(image_id).get("fields", []) if f.get("key") == chave),
-        None,
-    )
-    propria = raw.get(f"{chave}_HASH", "")
-    if campo is None:
-        return propria
-    padrao = campo.get("default_hash", "")
-    # a MESMA condição de effective_values: a imagem marcada `unlocked`
-    # manda na própria configuração, cadeado do modelo ou não
-    unlocked = bool((store.get_site_image(image_id) or {}).get("unlocked"))
-    if campo.get("locked") and not unlocked:
-        return config.valores_da_administracao(image_id).get(f"{chave}_HASH", "") or padrao
-    return propria or padrao
