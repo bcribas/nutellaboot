@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""nb3-journal-novidades — o que passou a dar erro nas máquinas depois de uma
+atualização.
+
+O deploy de 03/12/2026 levou duas falhas novas, e ninguém viu por nove dias:
+  * a regra do console barrava a sessão que o `zera-home-icpc` abre para marcar
+    os atalhos da área de trabalho como confiáveis, e toda home limpa nasceu
+    com eles travados (quem achou foi uma sede, com o celular apontado para a
+    tela);
+  * o `whoopsie.path` falhava a cada boot em toda a frota.
+As duas estavam no journal que as máquinas mandam ao servidor desde a primeira
+máquina que rebootou: 123 e 126 máquinas, com assinaturas que nunca tinham
+aparecido antes.
+
+Esta ferramenta faz essa comparação. O `journal.log` de cada máquina chega em
+blocos com a hora UTC em que o servidor os recebeu (`services/logs.py`); o que
+chegou antes de `--desde` é a referência, e sai toda linha de erro cuja
+assinatura (sem pid, MAC, hexadecimal nem números) aparece só depois. As
+linhas antes do primeiro cabeçalho são a cauda que o teto de 2 MiB cortou, e
+contam como antes.
+
+Uso, na produção, depois que as primeiras máquinas rebootaram com o stuff, a
+camada ou o initrd novos:
+
+    sudo -u nutellaboot NB3_DATA_ROOT=/var/lib/nutellaboot3 \\
+        /opt/nutellaboot3/tools/nb3-journal-novidades --desde "2026-12-03 21:15"
+
+Só lê. Linha de `kernel:` vai para o fim: costuma ser hardware de uma sede
+que ainda não tinha mandado log, e não a atualização.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from server.app.settings import settings  # noqa: E402
+
+CABECALHO = re.compile(r"^===== (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC ")
+ERRO = re.compile(
+    r"fail|error|denied|cannot|unable|refus|not found|no such|segfault|timed out", re.I
+)
+NORMALIZA = [
+    (re.compile(r"\[\d+\]"), "[N]"),
+    (re.compile(r"\b[0-9a-f]{2}([:-][0-9a-f]{2}){5}\b", re.I), "MAC"),
+    (re.compile(r"\b[0-9a-f]{8,}\b", re.I), "HEX"),
+    (re.compile(r"\d+"), "N"),
+]
+
+
+def assinatura(linha: str) -> str | None:
+    """`Dec 11 21:33:34 maratona (o-bridge)[7056]: pam_access...` vira
+    `(o-bridge)[N]: pam_access...`: sem data, sem nome da máquina, sem número."""
+    if not ERRO.search(linha):
+        return None
+    partes = linha.split(None, 4)
+    if len(partes) < 5:
+        return None
+    s = partes[4].strip()
+    for rx, troca in NORMALIZA:
+        s = rx.sub(troca, s)
+    return s[:160]
+
+
+def compara(raiz: Path, desde: str, fora: set[str]):
+    antes: set[str] = set()
+    maquinas: dict[str, set[str]] = defaultdict(set)
+    sedes: dict[str, set[str]] = defaultdict(set)
+    primeira: dict[str, str] = {}
+    lidas = com_depois = 0
+    base = raiz / "site-images"
+    for sede in sorted(base.iterdir()) if base.is_dir() else []:
+        if sede.name in fora or not (sede / "machines").is_dir():
+            continue
+        for maq in sorted((sede / "machines").iterdir()):
+            arq = maq / "journal.log"
+            if not arq.is_file():
+                continue
+            lidas += 1
+            quando = ""
+            viu_depois = False
+            with open(arq, encoding="utf-8", errors="replace") as fh:
+                for linha in fh:
+                    if linha.startswith("===== "):
+                        m = CABECALHO.match(linha)
+                        if m:
+                            quando = m.group(1)
+                        continue
+                    depois = quando >= desde
+                    viu_depois = viu_depois or depois
+                    s = assinatura(linha)
+                    if s is None:
+                        continue
+                    if not depois:
+                        antes.add(s)
+                        continue
+                    maquinas[s].add(f"{sede.name}/{maq.name}")
+                    sedes[s].add(sede.name)
+                    if s not in primeira or quando < primeira[s]:
+                        primeira[s] = quando
+            com_depois += viu_depois
+    novas = [
+        (len(maquinas[s]), len(sedes[s]), primeira[s], sorted(sedes[s])[0], s)
+        for s in maquinas
+        if s not in antes
+    ]
+    return novas, lidas, com_depois
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Erros novos no journal das máquinas desde um instante.")
+    ap.add_argument("--desde", required=True, help='instante do deploy em UTC, "AAAA-MM-DD HH:MM"')
+    ap.add_argument("--min-maquinas", type=int, default=2, help="esconde o que apareceu em menos máquinas")
+    ap.add_argument("--excluir", default="", help="ids de sedes fora da conta, separados por vírgula")
+    a = ap.parse_args()
+    for formato in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            desde = datetime.strptime(a.desde, formato).strftime("%Y-%m-%d %H:%M:%S")
+            break
+        except ValueError:
+            pass
+    else:
+        ap.error('--desde no formato "AAAA-MM-DD HH:MM" (UTC)')
+    fora = {x.strip() for x in a.excluir.split(",") if x.strip()}
+
+    novas, lidas, com_depois = compara(settings.data_root, desde, fora)
+    print(f"{lidas} máquinas lidas; {com_depois} com log recebido desde {desde} UTC")
+    if com_depois == 0:
+        print("nenhuma máquina mandou log depois desse instante: espere os primeiros boots")
+        return 1
+    novas = [n for n in novas if n[0] >= a.min_maquinas]
+    if not novas:
+        print(f"nenhuma assinatura de erro nova em {a.min_maquinas} máquinas ou mais")
+        return 0
+    novas.sort(key=lambda n: (n[4].startswith("kernel:"), -n[0], n[4]))
+    print("máquinas  sedes  primeira (UTC)       exemplo de sede       assinatura")
+    kernel = False
+    for maq, sed, prim, exemplo, s in novas:
+        if s.startswith("kernel:") and not kernel:
+            print("-- do kernel: costuma ser hardware de sede nova, não a atualização")
+            kernel = True
+        print(f"{maq:8d}  {sed:5d}  {prim}  {exemplo[:20]:20s}  {s}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

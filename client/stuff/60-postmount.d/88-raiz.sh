@@ -17,8 +17,11 @@
 nb3_post_raiz() {
     _nbr_sd=${rootmnt?}/etc/systemd/system
     mkdir -p "$_nbr_sd"
+    # o whoopsie.path da base só dispara o whoopsie.service: com o serviço
+    # mascarado e ele ativo, cada boot terminava com "Failed to start
+    # whoopsie.path" (126 máquinas em dezembro de 2026)
     for _nbr_u in rsyslog.service syslog.socket apport.service apport-autoreport.path \
-        apport-autoreport.timer whoopsie.service secureboot-db.service; do
+        apport-autoreport.timer whoopsie.service whoopsie.path secureboot-db.service; do
         rm -f "$_nbr_sd"/*.wants/"$_nbr_u"
         ln -sf /dev/null "$_nbr_sd/$_nbr_u"
     done

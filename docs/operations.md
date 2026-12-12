@@ -2017,3 +2017,45 @@ conexões que nunca terminam sozinhas, e o uvicorn as corta depois do
 sozinhos. Se o `systemctl restart` demorar 90 s e o journal mostrar `Failed with
 result 'timeout'`, a unidade instalada em `/etc/systemd/system/` é a antiga:
 refaça o `install` e o `daemon-reload` acima.
+
+### Conferir depois de atualizar
+
+Mudança em `client/stuff/`, na camada de telemetria, no initrd ou na base só
+aparece no boot seguinte de cada máquina, e o que quebra ali não aparece no
+servidor. Em 03/12/2026 a regra nova do console (`85-console.sh`) barrou
+também a sessão que o `zera-home-icpc` da base abre como icpc para marcar os
+atalhos de documentação da área de trabalho como confiáveis. Por nove dias,
+toda home limpa nasceu com os atalhos travados ("Untrusted Desktop File"), e
+quem achou foi uma sede. São duas conferências, e as duas valem para toda
+atualização dessas partes.
+
+**Antes do deploy, na VM** (`tools/nb3-qemu-shot --mem 4G` ou o rig de VM),
+com uma home limpa:
+
+- os quatro atalhos de documentação (cppreference, javadoc, python3doc,
+  kotlindoc) aparecem na área de trabalho sem o emblema vermelho, e um clique
+  duplo abre a documentação;
+- depois de limpar a home de novo pelo caminho do comando "Limpar home" (como
+  root: `echo cleannow > /dev/shm/icpc-clean-homed.fifo`), os atalhos
+  continuam sem o emblema;
+- o icpc não entra pelo Ctrl+Alt+F3, e root entra;
+- `journalctl -b | grep -i "pam_access\|Failed to start"` não mostra nada
+  que a versão anterior não mostrava. Há uma linha que é antiga: o
+  `maratona-usuario-icpc.service` "falha" em todo boot sem `.clean-home`.
+
+**Depois do deploy, na produção**, quando as primeiras máquinas já rebootaram
+(no dia seguinte, ou depois do primeiro laboratório):
+
+```bash
+# --desde, em UTC: o instante do git pull (ou da publicação da camada, ou da
+# troca do initrd)
+sudo -u nutellaboot NB3_DATA_ROOT=/var/lib/nutellaboot3 \
+    /opt/nutellaboot3/tools/nb3-journal-novidades --desde "2026-12-03 21:15"
+```
+
+A ferramenta lista as assinaturas de erro que só aparecem nos journals que as
+máquinas mandaram depois desse instante, com quantas máquinas e quantas sedes.
+Ela só lê. Entenda toda linha que não é do `kernel:` e aparece em mais de uma
+sede antes de seguir. Com os dados de dezembro de 2026, as primeiras linhas
+eram as duas falhas que aquele deploy levou: a negação do PAM (135 máquinas)
+e o `whoopsie.path` (138).

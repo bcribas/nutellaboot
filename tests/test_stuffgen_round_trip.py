@@ -820,7 +820,8 @@ def test_icpc_nao_entra_pelo_console_e_root_entra(imagem, raiz):
     assert linhas.index(regra) < linhas.index("@include common-account")
     assert linhas[0] == "auth optional pam_group.so"
     regra = (raiz / "etc/security/nb3-login.conf").read_text().splitlines()
-    assert [x for x in regra if not x.startswith("#")] == ["-:icpc:ALL"]
+    # o efeito, com o pam_access de verdade, está em tests/test_console_pam.py
+    assert [x for x in regra if not x.startswith("#")] == ["+:icpc:login", "-:icpc:ALL"]
     assert not (raiz / "etc/pam.d/gdm-autologin").exists()
 
 
@@ -842,10 +843,14 @@ def test_raiz_em_ram_sem_rsyslog_nem_apport(imagem, raiz):
     wants = raiz / "etc/systemd/system/multi-user.target.wants"
     wants.mkdir(parents=True)
     (wants / "apport.service").symlink_to("/usr/lib/systemd/system/apport.service")
+    # ativo nas duas bases; com o whoopsie.service mascarado, falhava a cada boot
+    (wants / "whoopsie.path").symlink_to("/usr/lib/systemd/system/whoopsie.path")
     r = roda_consumidor(imagem, "nb3_post_raiz", raiz)
     assert r.returncode == 0, r.stderr
     sd = raiz / "etc/systemd/system"
-    for unidade in ("rsyslog.service", "apport.service", "whoopsie.service", "secureboot-db.service"):
+    for unidade in ("rsyslog.service", "apport.service", "whoopsie.service", "whoopsie.path",
+                    "secureboot-db.service"):
         assert os.readlink(sd / unidade) == "/dev/null", unidade
     assert not (wants / "apport.service").exists()
+    assert not (wants / "whoopsie.path").is_symlink()
     assert "core  0" in (raiz / "etc/security/limits.d/nb3-core.conf").read_text()

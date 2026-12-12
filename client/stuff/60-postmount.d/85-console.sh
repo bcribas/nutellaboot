@@ -7,6 +7,14 @@
 # arquivos) recusa o icpc em qualquer console; root continua entrando, para o
 # staff depurar a máquina.
 #
+# O mesmo serviço `login` abre a sessão do `systemd-run --machine icpc@.host`
+# (PAMName=login), sem terminal: o pam_access vê como origem o NOME DO SERVIÇO,
+# `login`. É por ali que o `zera-home-icpc` da base marca como confiáveis os
+# atalhos de documentação da área de trabalho (`gio set ... metadata::trusted`).
+# Com `-:icpc:ALL` sozinho, de 03/12 a 12/12/2026 toda home limpa nasceu com os
+# atalhos travados ("Untrusted Desktop File"), e o journal só dizia
+# `access denied for user icpc from login`. Só root abre essa sessão.
+#
 # O botão de desligar foi apertado quatro vezes durante a prova. O GNOME pega a
 # tecla do logind e abre o diálogo que desliga sozinho em 60 s; aqui a tecla
 # não faz nada nos dois lugares, e a tampa do notebook também não suspende.
@@ -14,7 +22,9 @@ nb3_post_console() {
     _nbc_acc=${rootmnt?}/etc/security/nb3-login.conf
     _nbc_pam=${rootmnt?}/etc/pam.d/login
     mkdir -p "${_nbc_acc%/*}"
-    printf '%s\n' "# NutellaBoot: o time não entra pelo console de texto" "-:icpc:ALL" > "$_nbc_acc"
+    printf '%s\n' "# NutellaBoot: o time não entra pelo console de texto" \
+        "# sem tty nem host remoto a origem é o serviço: o systemd-run de root" \
+        "+:icpc:login" "-:icpc:ALL" > "$_nbc_acc"
     # ANTES do `@include common-account`: o da base termina em
     # `account sufficient pam_localuser.so`, que encerra a pilha com sucesso
     # para todo usuário local. Acrescentada no fim, a regra nunca era lida, e o

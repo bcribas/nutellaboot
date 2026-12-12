@@ -310,6 +310,7 @@ tools/nb3-dev                      # servidor em 127.0.0.1:8890
 .venv/bin/python -m pytest -q      # ~1480 testes, ~5 min
 tools/nb3-seed-testdata            # dados de teste (não é instalação)
 tools/nb3-layer-worker --check     # confere as ferramentas rootless
+tools/nb3-journal-novidades --desde "AAAA-MM-DD HH:MM"  # erros novos na frota depois de um deploy (UTC)
 ```
 
 O ambiente de teste tem um nginx externo que faz proxy de
@@ -651,6 +652,20 @@ O ambiente de teste tem um nginx externo que faz proxy de
   que não cabe para em NO HOME, nunca cai na RAM calada. O modo live fica fora
   do mínimo (`disco.home_na_ram`: `home_kind`, ou home e raiz com o mesmo
   espaço livre no agente antigo).
+- **O serviço PAM `login` não é só o console de texto.** O `systemd-run
+  --machine usuario@.host` (e o `machinectl shell`) abre a sessão com
+  `PAMName=login`, sem terminal, e o pam_access vê como origem o nome do
+  serviço, `login`. O `zera-home-icpc` da base usa esse caminho para marcar os
+  atalhos de documentação da área de trabalho como confiáveis (`gio set ...
+  metadata::trusted`). A regra do console (`85-console.sh`) era `-:icpc:ALL` e
+  barrou isso também: de 03/12 a 12/12/2026, toda home limpa nasceu com os
+  atalhos travados ("Untrusted Desktop File"), o journal só dizia `access
+  denied for user icpc from login`, e o teste, que conferia o TEXTO da regra,
+  passava. Hoje há `+:icpc:login` antes, e `tests/test_console_pam.py` roda a
+  regra pelo pam_access de verdade (`pam_start_confdir`, sem root). Mudança em
+  `client/stuff/`, camada, initrd ou base: faça as duas conferências de
+  "Conferir depois de atualizar" (`docs/operations.md`), a da VM antes do
+  deploy e a do `tools/nb3-journal-novidades` depois.
 
 ## Pull requests
 
