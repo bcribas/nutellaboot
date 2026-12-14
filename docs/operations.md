@@ -2047,8 +2047,15 @@ nginx -t && systemctl reload nginx
 systemctl daemon-reload
 
 systemctl restart nutellaboot3
-curl -s https://nutellaboot.mdp.naquadah.com.br/api/v1/health
+
+# o servidor fica atrás de NAT e não alcança o próprio IP público: daqui de
+# dentro, o nome vai pelo loopback (passa pelo nginx e pelo certificado)
+curl -s --resolve nutellaboot.mdp.naquadah.com.br:443:127.0.0.1 \
+    https://nutellaboot.mdp.naquadah.com.br/api/v1/health
 ```
+
+Um `curl` direto no nome, de dentro do servidor, falha com "Couldn't connect"
+(código 7) mesmo com tudo no ar. Confira também de fora, de outra máquina.
 
 O `stuff` é lido do disco a cada boot, então mudança em `client/stuff/` chega às
 máquinas sem reiniciar o serviço. Rota nova, sim, precisa de reinício.
