@@ -23,8 +23,10 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
+# web/vendor/ é código de terceiros copiado sem alteração (o sha256 é
+# conferido em tests/test_vendor.py): o estilo daqui não vale lá
 ARQUIVOS = sorted(
-    p for p in (REPO / "web").rglob("*.js") if "locales" not in p.parts
+    p for p in (REPO / "web").rglob("*.js") if "locales" not in p.parts and "vendor" not in p.parts
 )
 
 PALAVRAS_CHAVE = {
@@ -523,7 +525,7 @@ def test_texto_de_fora_nao_entra_cru_no_innerhtml():
     marcação que interpola um campo de fora passa por `esc()`."""
     ruins = []
     WEB = REPO / "web"
-    for arq in sorted(WEB.rglob("*.js")):
+    for arq in ARQUIVOS:
         texto = arq.read_text(encoding="utf-8")
         for m in re.finditer(r"`([^`]*<[^`]*)`", texto, re.S):
             for e in re.findall(r"\$\{((?:[^{}]|\{[^{}]*\})*)\}", m.group(1)):

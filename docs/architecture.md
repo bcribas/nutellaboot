@@ -25,7 +25,7 @@ São três camadas:
 |---|---|---|
 | **Servidor** | `server/app/` (FastAPI + uvicorn) | API REST, montagem do script de boot, fila de comandos, telemetria, eventos |
 | **Cliente de boot** | `client/` | initramfs (bootstrap), `stuff` (script de boot modular), agente de telemetria, tela de bloqueio |
-| **Interfaces web** | `web/` (JavaScript puro) | configureitor, painel do laboratório (hotconfig), administração, prévia dos temas de bloqueio |
+| **Interfaces web** | `web/` (JavaScript puro) | configureitor, painel do laboratório (hotconfig, com o modo celular de vincular times), administração, prévia dos temas de bloqueio, a página `/m/<código>` que o QR da tela de bloqueio abre |
 
 ### Fluxo de um boot
 
@@ -385,7 +385,11 @@ camada é conferida por md5. Por isso baixar a camada de um seeder por HTTP
 simples continua seguro — a integridade vem do manifest, que veio por TLS.
 
 Nada de credencial vaza pelos dados exibidos na tela de bloqueio: há teste
-garantindo que `lockinfo` não devolva token, chave de máquina nem hash.
+garantindo que `lockinfo` não devolva token, chave de máquina nem hash. O QR
+da tela leva só `<servidor>/m/<código>`, e o código sai do MAC: não abre nada.
+A chave do hotconfig só viaja no QR do botão **Celular**, na tela da equipe, e
+o modo celular ignora um QR que traga chave (ele só aceita o caminho `/m/` ou o
+código puro).
 
 ## Ciclo de vida dos seeders
 

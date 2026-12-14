@@ -844,6 +844,19 @@ Quem lê esse arquivo:
   servidor, ainda `locked`, retravaria em segundos); um comando NOVO de travar
   anula o override. No nb2, esses valores eram corrigidos em tempo de execução
   com um `sed -i 16d` — apagar a linha 16 do arquivo, por número.
+
+  Os dados do time vêm de `lockinfo?tela=2`. Travada, a tela consulta
+  `lockstate?versao=1` a cada 4 s: a resposta `locked <n>` traz a versão do
+  vínculo, e quando ela muda a tela busca o lockinfo de novo (cada máquina
+  espera até 3 s ao acaso, para a sala não pedir no mesmo instante) e recarrega
+  o tema no lugar, sem fechar a janela. É o que faz o vínculo pelo celular
+  aparecer na tela em segundos. Com `tela=2` o lockinfo traz o bloco `machine`
+  (o código da máquina, o endereço `/m/<código>`, o QR embutido em `data:` e
+  `bound`). Sem o parâmetro, a forma que a tela das camadas até 2026.12.1 pede,
+  o servidor põe o código no nome do time e o QR no logotipo, porque essa tela
+  não conhece o bloco. Essa forma do lockinfo serve às máquinas que não
+  rebootaram depois da camada nova, e por isso continua respondendo, como os
+  caminhos da invariante 10.
 - **`/etc/udev/rules.d/99-nb3-usb.rules`**, que dispara
   `/usr/share/mlog/usb-event.sh` quando alguém conecta pendrive, celular
   (MTP/PTP) ou tethering. É udev e não varredura porque o laço de telemetria

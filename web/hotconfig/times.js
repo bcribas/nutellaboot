@@ -5,6 +5,7 @@
 import * as api from "/common/api.js";
 import { t } from "/common/i18n.js";
 import { $, toast, el, esc } from "/common/ui.js";
+import { normalizarCodigo } from "./qr.js";
 
 const CAMPOS = ["user_id", "name", "display_name", "org_id", "org_name", "country", "seat"];
 
@@ -71,7 +72,7 @@ function linha(e, porTime) {
     el("td", {}, el("b", {}, e.name || ""), e.display_name ? el("span", { class: "muted" }, ` ${e.display_name}`) : null),
     el("td", { class: "muted" }, org.name || org.id || "", e.country ? ` · ${e.country}` : ""),
     el("td", { class: "mono muted" }, e.seat || ""),
-    el("td", { class: "mono" }, m ? m.mac : el("span", { class: "muted" }, "—")),
+    el("td", { class: "mono" }, m ? [m.code ? el("span", { class: "codigo" }, m.code) : null, " ", el("span", { class: "muted" }, m.mac)] : el("span", { class: "muted" }, "—")),
     el("td", {}, editar, " ", remover));
 }
 
@@ -103,11 +104,14 @@ export function renderTimes() {
   if (!box) return;
   const porTime = vinculos();
   const q = $("#ros_search").value.trim().toLowerCase();
+  const cod = normalizarCodigo(q);
   const soSem = $("#ros_filter").value === "nomachine";
   const lista = [...rosterPorId.values()].filter((e) => {
     if (soSem && porTime.has(e.user_id)) return false;
     if (!q) return true;
     const org = e.organization || {};
+    const m = porTime.get(e.user_id);
+    if (cod.length >= 3 && m && (m.code || "").startsWith(cod)) return true;
     return `${e.user_id} ${e.name} ${e.display_name} ${org.name} ${org.id} ${e.seat}`.toLowerCase().includes(q);
   });
   $("#ros_summary").textContent = t("roster_count", { n: rosterPorId.size, bound: porTime.size });
@@ -139,7 +143,7 @@ function renderOverview(porTime) {
   a.className = semTime.length ? "" : "muted";
   if (!semTime.length) a.textContent = "—";
   for (const m of semTime) {
-    const b = el("button", { class: "small mono", type: "button" }, m.mac);
+    const b = el("button", { class: "small mono", type: "button", title: m.mac }, m.code || m.mac);
     b.onclick = () => document.dispatchEvent(new CustomEvent("nb3:abrir-time", { detail: m.mac }));
     a.append(b, " ");
   }

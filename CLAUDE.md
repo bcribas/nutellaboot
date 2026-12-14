@@ -73,7 +73,10 @@ Três partes: **servidor** (FastAPI, `server/`), **cliente de boot**
     (`server/app/main.py`) e há teste-guarda em `tests/test_legacy_paths.py`.
     O mesmo vale para o contrato de boot (`/boot/v3/*`, `IMAGEROOT`,
     `nutellaboot.conf`, `NB_*`) e para os links já distribuídos
-    (`/configureitor/?id=&tk=`).
+    (`/configureitor/?id=&tk=`). E para a FORMA do `lockinfo` sem `tela=`: é
+    a que a tela de bloqueio das camadas até 2026.12.1 lê (o código da
+    máquina no nome do time, o QR no logotipo), e ela fica em campo até cada
+    máquina rebootar.
 
 11. **O que é de outro dono responde 404, não 403 — e sem credencial é 401,
     exista o objeto ou não.** Vale para todo o console
@@ -307,7 +310,8 @@ o primeiro. Rota nova de console usa `require_console` + as funções de
 ```bash
 tools/nb3-init                     # instalação nova: emite e IMPRIME a chave
 tools/nb3-dev                      # servidor em 127.0.0.1:8890
-.venv/bin/python -m pytest -q      # ~1480 testes, ~5 min
+.venv/bin/python -m pytest -q      # ~1620 testes, ~4 min
+tools/nb3-teste-cliques            # cliques de verdade nas telas, ~3 min
 tools/nb3-seed-testdata            # dados de teste (não é instalação)
 tools/nb3-layer-worker --check     # confere as ferramentas rootless
 tools/nb3-journal-novidades --desde "AAAA-MM-DD HH:MM"  # erros novos na frota depois de um deploy (UTC)
@@ -688,3 +692,36 @@ a tela pede. Tela nova, aba nova ou mudança visível de tela:
   de mentira, Firefox sem tela; nenhum dado real entra numa figura). Figura
   nova é uma chamada `figura(...)` no script e um `<img>` nos três idiomas;
 - o texto em inglês é STE, e nenhum idioma usa travessão.
+
+**Documentação entra junto: documentação atrasada é bug.** O commit que muda
+um comportamento leva tudo o que descreve aquele comportamento: `docs/`
+(`operations.md` é o manual de operação), o `README.md`, o manual das telas
+(`web/manual/`), este arquivo e a wiki das sedes (`maratona-linux.wiki`,
+repositório à parte, que descreve a produção e é publicada junto com o
+deploy). Antes do commit, procure nos docs cada nome que a mudança toca
+(campo, rota, tela, botão, arquivo, ferramenta) e leia o trecho: texto que
+ficou falso é defeito do mesmo commit. Falta também é defeito: a tabela de
+campos do configureitor, a lista de telas, o runbook do dia da prova, a
+tabela de testes.
+
+**Roteiro de cliques.** `tools/nb3-teste-cliques` clica de verdade (WebDriver:
+`ElementClick`, `ElementSendKeys`) nas telas, contra o servidor de mentira das
+figuras, e confere cada efeito na API. Tela nova, aba nova, botão novo ou
+mudança visível de tela ganham passos nele NO MESMO COMMIT, e ele roda antes do
+commit (`tools/nb3-teste-cliques`, uns 3 min; `--so <nome>` para um roteiro).
+`tests/test_teste_cliques.py` recusa tela de `web/` e tema da tela de bloqueio
+fora do roteiro. O clique de verdade falha quando outro elemento cobre o botão,
+e o `.click()` por JavaScript não: com a suíte inteira passando, foi ele que
+mostrou, no modo celular, o aviso de erro cobrindo o botão Vincular, o rodapé
+fixo cobrindo o último time e o lugar do time tocado antes indo para o time
+escolhido depois.
+
+**Configuração nova se confere numa VM.** Campo novo ou mudado do
+configureitor, e ação nova ou mudada do hotconfig, só estão prontos depois de
+vistos APLICADOS numa VM de teste: o efeito na máquina (a tela, o journal, o
+arquivo), não o valor gravado no servidor. Cada opção do campo conta. O
+procedimento está em `docs/operations.md`, "Conferir uma configuração numa VM".
+A armadilha: depois do boot a VM não alcança o servidor de teste (o `NB_HOSTS`
+só vale dentro do initrd), e a telemetria, o `lockstate` e os comandos ficam
+mudos sem erro nenhum na tela. Até 12/2026 nenhum teste de VM tinha chegado à
+API depois do boot, e ninguém notou.

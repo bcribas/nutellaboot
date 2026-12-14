@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import errors, schemas
@@ -189,6 +190,15 @@ def create_app() -> FastAPI:
         app.mount("/docs", StaticFiles(directory=docs), name="docs")
 
     web = REPO_ROOT / "web"
+
+    # O QR da tela de bloqueio leva a /m/<código>. A página é a mesma para
+    # qualquer texto e não consulta nada: o código não diz a quem não tem a
+    # chave da sede se a máquina existe. Na produção quem responde é o nginx
+    # (deploy/nginx-nutellaboot3.conf); aqui é para o servidor de teste.
+    @app.get("/m/{codigo}", include_in_schema=False)
+    async def pagina_do_codigo(codigo: str) -> FileResponse:
+        return FileResponse(web / "m" / "index.html", headers={"Cache-Control": "no-cache"})
+
     if web.is_dir():
         app.mount("/", StaticFiles(directory=web, html=True), name="web")
 

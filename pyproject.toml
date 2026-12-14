@@ -11,6 +11,9 @@ dependencies = [
     # o logo da tela de bloqueio vai reduzido no lockinfo (services/logo_cartao)
     "pillow",
     "resvg-py",
+    # o QR da tela de bloqueio (services/codigo_maquina); importado só na
+    # hora: sem ele o servidor sobe e a tela mostra só o código
+    "segno",
 ]
 
 [project.optional-dependencies]

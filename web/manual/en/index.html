@@ -29,6 +29,7 @@
         <li><a href="#precontest">Prepare the contest</a></li>
         <li><a href="#detalhe-maquina">Machine detail</a></li>
         <li><a href="#times">Teams and logos</a></li>
+        <li><a href="#vincular">Link teams from a phone</a></li>
         <li><a href="#sala">The room in one chart</a></li>
         <li><a href="#alertas">Alerts</a></li>
       </ol>
@@ -137,6 +138,7 @@
   <tr><td>Allow USB drives, Allow virtual machine, Allow network changes</td><td>What the team can do on the machine.</td></tr>
   <tr><td>Allowed monitors</td><td>More monitors than this number cause an alert.</td></tr>
   <tr><td>Lock screen theme</td><td>The appearance of the screen that covers a locked machine. See <a href="#tela-de-bloqueio">the themes</a>.</td></tr>
+  <tr><td>Machine code on the lock screen</td><td>Shows the code and the QR code that the staff scans to link the team. It applies the next time the screen locks, without a restart. See <a href="#vincular">Link teams from a phone</a>.</td></tr>
   <tr><td>Seed the image (P2P), Seeder limit</td><td>Machines that downloaded the system a short time before serve it to the other machines. See <a href="#semeadores">Seeders</a>.</td></tr>
   <tr><td>Password to unlock the screen, Root password on the machines</td><td>The emergency password of the lock screen and the password of <code>root</code>. See <a href="#senhas">Passwords</a>.</td></tr>
 </table>
@@ -212,11 +214,12 @@
   <li>The number of online machines and the total. The green dot shows that the screen gets the changes live.</li>
   <li>The views (1): <strong>Machines</strong>, <a href="#times">Teams</a>, <a href="#sala">Room</a> and <a href="#alertas">Alerts</a>.</li>
   <li><strong>Report</strong> opens a report of the period in a new tab.</li>
+  <li><strong>Phone</strong> shows a QR code that opens the <a href="#vincular">Link teams</a> mode on a phone.</li>
   <li><strong>Enable sound</strong> plays a sound when a new alert comes. Enable it on the coordination computer during the contest.</li>
 </ul>
 <p>The red strip (2) shows the open alerts of all the machines. <strong>Dismiss</strong> closes an alert after a person checks the machine.</p>
 <h3>The cards</h3>
-<p>Each card is one machine: the seat and the team, the MAC, the memory, the load, the firewall and the space in the home. The color of the left border shows the state:</p>
+<p>Each card is one machine: the seat and the team, the machine code (the same as on the lock screen), the MAC, the memory, the load, the firewall and the space in the home. The color of the left border shows the state:</p>
 <table>
   <tr><th>Color</th><th>State</th></tr>
   <tr><td>Green</td><td>Online, no problem.</td></tr>
@@ -227,7 +230,7 @@
 <p>The lock 🔒 shows that the screen of the machine is locked (6). The 🔌 icon and the red outline show an open alert, for example a connected USB drive. A red home value (5) shows that the free space is below the minimum for the contest.</p>
 <h3>Select machines and send commands</h3>
 <ol>
-  <li>Use the filters (3) to see only part of the room. The filters are <strong>Powered on</strong>, <strong>All</strong>, <strong>With a device</strong>, <strong>Locked</strong>, <strong>Alerting</strong>, <strong>No team</strong> and <strong>Offline</strong>. The search finds the MAC, the team or the seat.</li>
+  <li>Use the filters (3) to see only part of the room. The filters are <strong>Powered on</strong>, <strong>All</strong>, <strong>With a device</strong>, <strong>Locked</strong>, <strong>Alerting</strong>, <strong>No team</strong> and <strong>Offline</strong>. The search finds the MAC, the team, the seat or the machine code.</li>
   <li>Click a card to select it. Or click <strong>Select all</strong> to select the machines that the filter shows.</li>
   <li>Click the command (4). The screen asks for a confirmation.</li>
 </ol>
@@ -304,8 +307,42 @@
   <li>Search for the team. Then select it in the list. If you want, type the seat.</li>
   <li>Click <strong>Bind team</strong>. If the team is already on a different machine, the screen asks if it must move the team.</li>
 </ol>
+<p>To link teams while you walk through the room, click <strong>Link from a phone</strong>. See <a href="#vincular">Link teams from a phone</a>.</p>
 <h3>Logos</h3>
 <p>In <strong>Organization logos</strong>, select an SVG or PNG file (2 MB maximum) for each organization. The logo shows on the lock screen of the teams of that organization.</p>
+</section>
+
+<section id="vincular">
+<h2>Link teams from a phone</h2>
+<p>When the site has a team list, the lock screen of a machine without a team shows a short code (for example <code>V26A</code>) and a QR code. The staff walks through the room with a phone, scans the QR code and selects the team. The code does not change: it is always the same for the same computer.</p>
+<figure><img src="../fig/en/tela-codigo.webp" alt="The lock screen of a machine without a team, with the QR code and the code V26A"><figcaption>The lock screen of a machine without a team.</figcaption></figure>
+<h3>Open the mode on the phone</h3>
+<ol>
+  <li>On the computer, open the management screen and click <strong>Phone</strong>.</li>
+  <li>Point the phone camera at the QR code that shows. The phone opens the site hotconfig in the <strong>Link teams</strong> mode.</li>
+</ol>
+<figure><img src="../fig/en/celular.webp" alt="The Open on a phone dialog, with the QR code of the site link"><figcaption>The QR code of the site link.</figcaption></figure>
+<p class="nota">This QR code contains the site key, as the management link does. Show it only to the staff. Do not leave it on the projector. It closes automatically after 2 minutes.</p>
+<h3>Link a machine</h3>
+<figure><img src="../fig/en/vincular.webp" alt="The Link teams mode on a phone"><figcaption>The button to scan the QR code (1) and the field to type the code (2).</figcaption></figure>
+<ol>
+  <li>Tap <strong>Scan the machine QR code</strong> (1) and point the camera at the QR code on the machine screen. If the camera does not work, type the code (2).</li>
+  <li>Select the team. The teams without a machine show first. The seat comes from the team list. If necessary, change the seat.</li>
+  <li>Tap <strong>Link to V26A</strong>. If the team is already on a different machine, the phone asks if it must move the team.</li>
+</ol>
+<figure><img src="../fig/en/vincular-time.webp" alt="The team selection for the machine V26A"><figcaption>The team selection for the machine V26A.</figcaption></figure>
+<p>A machine with the new telemetry layer replaces the QR code with the team name in a few seconds. On the other machines, the name shows the next time the screen locks.</p>
+<p>In <strong>Last links</strong>, <strong>Undo</strong> reverses what you did on this phone. When you scan a machine that already has a team, the phone shows the team and the history, with <strong>Change the team</strong> and <strong>Remove the team from this machine</strong>.</p>
+<h3>When the code shows</h3>
+<p>The <strong>Machine code on the lock screen</strong> field of the <a href="#configureitor">configureitor</a> selects:</p>
+<table>
+  <tr><th>Option</th><th>What the screen shows</th></tr>
+  <tr><td>Automatic</td><td>The code and the QR code only when the site has registered teams (typed, imported or sent by the judge). The teams that the judge login makes automatically do not count.</td></tr>
+  <tr><td>Always</td><td>The code and the QR code also without a team list. The phone asks for the team name.</td></tr>
+  <tr><td>Never</td><td>The screen of any machine, without a code or a QR code. Use it when the site does not link teams to machines.</td></tr>
+</table>
+<p>The code also shows on the cards of the management screen and in the <a href="#times">Teams</a> view, and the search finds the machine by the code. On a machine with a team, the code is small, at the bottom or in a corner of the screen.</p>
+<p class="nota">The QR code on the screen contains only the <code>/m/</code> address and the code, without a key. If you scan it with the usual phone camera, it opens a page that tells what to do. The code alone gives no access.</p>
 </section>
 
 <section id="sala">
@@ -540,6 +577,7 @@
 <h2>Lock screen themes</h2>
 <p>The lock screen covers a locked machine and shows the site, the seat, the team and the logo. The <code>/lock/</code> page shows a preview of each theme. You select the theme in the <strong>Lock screen theme</strong> field of the <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/en/tela-de-bloqueio.webp" alt="The preview of the lock screen themes"><figcaption>The available themes.</figcaption></figure>
+<p>When the site has a team list, a machine without a team shows a code and a QR code. The staff uses them to link the team. See <a href="#vincular">Link teams from a phone</a>.</p>
 <p>When there is no network, the room staff can unlock a machine with the <a href="#senha-da-tela">password to unlock the screen</a>.</p>
 </section>
 

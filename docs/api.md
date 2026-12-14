@@ -108,8 +108,8 @@ mandar a chave no corpo; `aria2c` e `curl` usam o cabeçalho.
 | POST | `/boot/v3/{img}/seeders/leave?ip=…` | — | `stuff` | `ok` |
 | GET/POST | `/boot/v3/{img}/wallpaper` | B | `stuff` | PNG/JPEG, com `ETag` = md5 |
 | GET/POST | `/boot/v3/{img}/clionkey` | B | `stuff` | a licença do CLion (404 se não instalada no servidor) |
-| GET/POST | `/boot/v3/{img}/lockinfo/{mac}` | B | tela de bloqueio | JSON com time, organização, país e lugar |
-| GET/POST | `/boot/v3/{img}/machines/{mac}/lockstate` | B | tela de bloqueio (a cada 4 s) | `locked` ou `unlocked` |
+| GET/POST | `/boot/v3/{img}/lockinfo/{mac}?tela=` | B | tela de bloqueio | JSON com time, organização, país e lugar; com `tela=2`, também o bloco `machine` (código e QR) |
+| GET/POST | `/boot/v3/{img}/machines/{mac}/lockstate?versao=` | B | tela de bloqueio (a cada 4 s) | `locked` ou `unlocked`; com `versao=1`, `locked <n>` (a versão do vínculo) |
 | GET/POST | `/boot/v3/{img}/roster/logos/{org}` | B | tela de bloqueio | SVG ou PNG do logotipo |
 | GET/POST | `/boot/v3/{img}/usb` | B | `stuff` | `BUILD <id>` e, nas linhas seguintes, `MD5 ARQUIVO URL` (mesmo formato do manifest) |
 | GET/POST | `/boot/v3/{img}/usbfile/{nome}` | B | `stuff` | o `vmlinuz` ou o `initrd.img` do par desta sede |
@@ -187,6 +187,39 @@ o recebeu em 8 s. Logo que não abre (arquivo corrompido) sai como `""`.
 `warning` é `"low_disk"` quando o último status da máquina diz home abaixo de
 `MIN_HOME_FREE_GB`; a tela de bloqueio avisa o time e o fiscal. Vazio nos
 outros casos.
+
+`version` é a versão do vínculo da máquina (o `bound_at` do vínculo, `0` sem
+vínculo). É o mesmo número que o `lockstate` devolve com `versao=1`.
+
+**O código da máquina.** Com o campo `LOCK_MACHINE_CODE` do formulário
+(`auto`, o padrão: só quando o roster tem time que não foi criado pelo login;
+`always`; `never`), a tela mostra o código curto da máquina e um QR que leva a
+`<servidor>/m/<código>`, sem chave nenhuma. A equipe lê o QR pelo hotconfig no
+celular (modo Vincular times) e escolhe o time. O código é um apelido: nenhuma
+rota sem autenticação diz se ele existe, e `/m/<código>` é a mesma página
+estática para qualquer texto.
+
+- A tela de campo (camada até `2026.12.1`) não pede `tela`: sem time, o código
+  vem em `team.name`, uma explicação em `organization.name` e o QR em
+  `organization.logo_url`; com time, o código vai no fim do `site`
+  (`"Sede Exemplo · máquina V26A"`).
+- A tela nova (`2026.12.2`) pede `tela=2` e recebe os dados sem mudança, mais:
+
+```json
+"machine": {
+  "code": "V26A",
+  "url": "https://nutellaboot.mdp.naquadah.com.br/m/V26A",
+  "qr": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0i...",
+  "bound": false,
+  "lang": "pt"
+}
+```
+
+  Ela consulta o `lockstate` com `versao=1` e, quando a versão muda, busca o
+  lockinfo de novo e recarrega o tema: quem vincula vê o time aparecer na
+  máquina em segundos.
+
+Erro ao montar o código nunca derruba o lockinfo: a resposta sai sem ele.
 
 ### Exemplo: cabeçalho do `stuff`
 
@@ -523,7 +556,10 @@ momento do login e a qualquer consumidor ler `binding` em vez de reconstruir.
 | DELETE | `/api/v1/site-images/{img}/seeders/{ip}` | C, I | libera o seeder: marca `released`; a máquina vê no próximo heartbeat, sai do modo seed e termina o boot | `204` |
 
 Cada máquina devolve `online`, `seconds_since_contact`, `status` (última
-telemetria), `binding`, `lock`, `pending`, `logs` e `alerts`, e o que o
+telemetria), `binding`, `lock`, `pending`, `logs`, `alerts` e `code` (o código
+curto da tela de bloqueio: 4 símbolos de Crockford, sem I, L, O e U, tirados
+do MAC; 5 ou mais nas máquinas da sede que colidem, então compare por
+prefixo), e o que o
 servidor deduz do que viu: `boot_id`, `boots` (quantos boots distintos),
 `boot_seen_at`, `last_boot` (o instante do boot, mandado pelo agente novo ou
 o primeiro contato daquele boot) e `editors_reset_at` (o ack do último

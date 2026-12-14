@@ -140,13 +140,18 @@ function parseInfo(text) {
 // o cache envenenado e falhava fora de qualquer catch: a janela nunca nascia
 // e o processo ficava vivo e invisível, que o agente tomava por tela aberta.
 // Agora só JSON válido vai para o cache, e nada aqui lança exceção.
+//
+// `tela=2`: esta tela entende o bloco `machine` (o código curto e o QR da
+// máquina). O servidor antigo ignora o parâmetro e manda o formato de sempre.
+const LOCKINFO_URL = () => `${base}/boot/v3/${image}/lockinfo/${mac}?tela=2`;
+
 function loadLockInfo(onDone) {
     const doCache = () => parseInfo(readFile(CACHE) || "") || {};
     if (!base || !image || !mac) {
         onDone(doCache());
         return;
     }
-    fetchText(`${base}/boot/v3/${image}/lockinfo/${mac}`, (text) => {
+    fetchText(LOCKINFO_URL(), (text) => {
         const info = text ? parseInfo(text) : null;
         if (info) {
             try {
@@ -157,6 +162,52 @@ function loadLockInfo(onDone) {
             onDone(doCache());
         }
     });
+}
+
+// O lockinfo de novo, depois que alguém vinculou a máquina: só JSON válido
+// substitui o que está na tela (e vai para o cache); falha deixa tudo como
+// está, e a tela continua de pé.
+function refreshLockInfo(onDone) {
+    fetchText(LOCKINFO_URL(), (text) => {
+        const info = text ? parseInfo(text) : null;
+        if (info) {
+            try {
+                GLib.file_set_contents(CACHE, text);
+            } catch (e) {}
+        }
+        onDone(info);
+    });
+}
+
+// "locked 1734190000" -> 1734190000; "locked" (servidor antigo) -> null
+function versaoDoLockstate(text) {
+    const m = /^locked\s+(\d+)\s*$/.exec((text || "").trim());
+    return m ? Number(m[1]) : null;
+}
+
+// A versão mudou e a tela deve buscar o lockinfo de novo? A tela que nasceu
+// sem lockinfo (prazo MONTA_EM) também busca: é como ela se recupera.
+function precisaRecarregar(info, versao) {
+    if (versao === null) return false;
+    const atual = info && typeof info.version === "number" ? info.version : null;
+    return atual !== versao;
+}
+
+// a sala inteira vê o mesmo vínculo mudar? Não, cada máquina o seu; mas uma
+// importação em lote muda todas de uma vez, e o lockinfo de 140 máquinas no
+// mesmo segundo foi o que cortou o JSON na final de 07/11/2026
+const ESPALHA_MS = 3000;
+// depois de uma busca que falhou, espera antes de tentar de novo
+const ESPERA_FALHA_S = 30;
+const ESPERA_OK_S = 8;
+
+function themeUrl(info, i) {
+    const payload = encodeURIComponent(JSON.stringify(info));
+    return (
+        `file://${THEME_DIR}/${theme}/index.html` +
+        `?lang=${lang}&info=${payload}` +
+        (i === 0 ? "&primary=1" : "")
+    );
 }
 
 // prazo para a janela nascer mesmo sem o lockinfo (o curl tem 15 s)
@@ -209,6 +260,14 @@ app.connect("activate", () => {
             if (buffer.length > 128) buffer = "";
         }
 
+        // as WebViews, para recarregar o tema NO LUGAR quando o vínculo
+        // muda: as janelas nunca são recriadas (recriar abriria uma fresta
+        // com a área de trabalho)
+        const views = [];
+        let atual = info;
+        let buscando = false;
+        let proximaTentativa = 0;
+
         // Uma janela por monitor: no nb2 a tela cobria só a tela principal.
         for (let i = 0; i < nMonitors; i++) {
             const win = new Gtk.ApplicationWindow({ application: app });
@@ -226,12 +285,8 @@ app.connect("activate", () => {
                     st.set_allow_file_access_from_file_urls(true);
                     st.set_enable_write_console_messages_to_stdout(true);
                 } catch (e) {}
-                const payload = encodeURIComponent(JSON.stringify(info));
-                const url =
-                    `file://${THEME_DIR}/${theme}/index.html` +
-                    `?lang=${lang}&info=${payload}` +
-                    (i === 0 ? "&primary=1" : "");
-                view.load_uri(url);
+                view.load_uri(themeUrl(info, i));
+                views.push([view, i]);
                 win.add(view);
             } else {
                 // Sem WebKit ainda dá para bloquear: rótulo simples.
@@ -252,10 +307,42 @@ app.connect("activate", () => {
 
         // Consulta o servidor: quando o bloqueio sai, a tela se fecha sozinha
         // (não depende do agente estar vivo).
+        //
+        // `versao=1`: o travado vem com a versão do vínculo ("locked <n>").
+        // Quando ela muda (alguém vinculou a máquina pelo hotconfig), o
+        // lockinfo é buscado de novo e o tema recarrega com o time.
         if (base && image && mac) {
+            const recarrega = () => {
+                refreshLockInfo((novo) => {
+                    buscando = false;
+                    // mesmo dando certo, um respiro: um lockinfo que viesse
+                    // sem `version` não pode virar uma busca a cada consulta
+                    const espera = novo ? ESPERA_OK_S : ESPERA_FALHA_S;
+                    proximaTentativa = GLib.get_monotonic_time() + espera * 1000000;
+                    if (!novo) return;
+                    atual = novo;
+                    for (const [view, i] of views) {
+                        try {
+                            view.load_uri(themeUrl(atual, i));
+                        } catch (e) {
+                            logError(e, "maratona-lock: falha ao recarregar o tema");
+                        }
+                    }
+                });
+            };
             GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
-                fetchText(`${base}/boot/v3/${image}/machines/${mac}/lockstate`, (text) => {
-                    if (text && text.trim() === "unlocked") app.quit();
+                fetchText(`${base}/boot/v3/${image}/machines/${mac}/lockstate?versao=1`, (text) => {
+                    if (text && text.trim() === "unlocked") {
+                        app.quit();
+                        return;
+                    }
+                    if (buscando || GLib.get_monotonic_time() < proximaTentativa) return;
+                    if (!precisaRecarregar(atual, versaoDoLockstate(text))) return;
+                    buscando = true;
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.floor(Math.random() * ESPALHA_MS), () => {
+                        recarrega();
+                        return GLib.SOURCE_REMOVE;
+                    });
                 });
                 return GLib.SOURCE_CONTINUE;
             });

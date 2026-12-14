@@ -29,6 +29,7 @@
         <li><a href="#precontest">Preparar a prova</a></li>
         <li><a href="#detalhe-maquina">Detalhe de uma máquina</a></li>
         <li><a href="#times">Times e logotipos</a></li>
+        <li><a href="#vincular">Vincular times pelo celular</a></li>
         <li><a href="#sala">A sala num gráfico</a></li>
         <li><a href="#alertas">Alertas</a></li>
       </ol>
@@ -137,6 +138,7 @@
   <tr><td>Permitir pendrives, máquina virtual, mexer na rede</td><td>O que o time consegue fazer na máquina.</td></tr>
   <tr><td>Monitores permitidos</td><td>Mais monitores do que isto gera um alerta.</td></tr>
   <tr><td>Tema da tela de bloqueio</td><td>A aparência da tela que cobre a máquina travada. Veja <a href="#tela-de-bloqueio">os temas</a>.</td></tr>
+  <tr><td>Código da máquina na tela de bloqueio</td><td>Mostra o código e o QR que a equipe lê para vincular o time. Vale na próxima vez que a tela travar, sem reiniciar. Veja <a href="#vincular">Vincular times pelo celular</a>.</td></tr>
   <tr><td>Semear a imagem (P2P), Limite de semeadores</td><td>Máquinas que acabaram de baixar o sistema servem as outras. Veja <a href="#semeadores">Semeadores</a>.</td></tr>
   <tr><td>Senha para destravar a tela, Senha de root das máquinas</td><td>A senha de emergência da tela de bloqueio e a senha do <code>root</code>. Veja <a href="#senhas">Senhas</a>.</td></tr>
 </table>
@@ -212,11 +214,12 @@
   <li>O número de máquinas online e o total. A bolinha verde diz que a tela recebe as mudanças ao vivo.</li>
   <li>As visões (1): <strong>Máquinas</strong>, <a href="#times">Times</a>, <a href="#sala">Sala</a> e <a href="#alertas">Alertas</a>.</li>
   <li><strong>Relatório</strong> abre um relatório do período em outra aba.</li>
+  <li><strong>Celular</strong> mostra um QR que abre o modo <a href="#vincular">Vincular times</a> no celular.</li>
   <li><strong>Ativar som</strong> toca um aviso quando um alerta novo chega. Ligue-o no computador da coordenação durante a prova.</li>
 </ul>
 <p>A faixa vermelha (2) mostra os alertas abertos de todas as máquinas. <strong>Dispensar</strong> fecha um alerta depois que alguém conferiu a máquina.</p>
 <h3>Os cartões</h3>
-<p>Cada cartão é uma máquina: o lugar e o time, o MAC, a memória, a carga, o firewall e o espaço na home. A cor da borda esquerda diz o estado:</p>
+<p>Cada cartão é uma máquina: o lugar e o time, o código da máquina (o mesmo da tela de bloqueio), o MAC, a memória, a carga, o firewall e o espaço na home. A cor da borda esquerda diz o estado:</p>
 <table>
   <tr><th>Cor</th><th>Estado</th></tr>
   <tr><td>Verde</td><td>Online, sem problema.</td></tr>
@@ -227,7 +230,7 @@
 <p>O cadeado 🔒 diz que a tela da máquina está travada (6). O ícone 🔌 e o contorno vermelho dizem que há alerta aberto, por exemplo um pendrive conectado. A home em vermelho (5) diz que o espaço livre está abaixo do mínimo para a prova.</p>
 <h3>Escolher máquinas e mandar comandos</h3>
 <ol>
-  <li>Use os filtros (3) para ver só parte da sala: <strong>Ligadas</strong>, <strong>Todas</strong>, <strong>Com dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>Em alerta</strong>, <strong>Sem time</strong> ou <strong>Offline</strong>. A busca procura pelo MAC, pelo time ou pelo lugar.</li>
+  <li>Use os filtros (3) para ver só parte da sala: <strong>Ligadas</strong>, <strong>Todas</strong>, <strong>Com dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>Em alerta</strong>, <strong>Sem time</strong> ou <strong>Offline</strong>. A busca procura pelo MAC, pelo time, pelo lugar ou pelo código da máquina.</li>
   <li>Clique num cartão para selecioná-lo, ou clique em <strong>Selecionar todas</strong> para selecionar o que o filtro mostra.</li>
   <li>Clique no comando (4). A tela pede confirmação.</li>
 </ol>
@@ -304,8 +307,42 @@
   <li>Busque o time, escolha-o na lista e, se quiser, informe o lugar.</li>
   <li>Clique em <strong>Vincular time</strong>. Se o time já está em outra máquina, a tela pergunta se deve movê-lo.</li>
 </ol>
+<p>Para vincular andando pela sala, clique em <strong>Vincular pelo celular</strong>. Veja <a href="#vincular">Vincular times pelo celular</a>.</p>
 <h3>Logotipos</h3>
 <p>Em <strong>Logotipos das instituições</strong>, escolha um SVG ou PNG (até 2 MB) para cada instituição. O logotipo aparece na tela de bloqueio dos times dela.</p>
+</section>
+
+<section id="vincular">
+<h2>Vincular times pelo celular</h2>
+<p>Quando a sede tem a lista de times, a tela de bloqueio da máquina sem time mostra um código curto (por exemplo <code>V26A</code>) e um QR. A equipe anda pela sala com o celular, lê o QR e escolhe o time. O código não muda: é sempre o mesmo para o mesmo computador.</p>
+<figure><img src="../fig/pt/tela-codigo.webp" alt="A tela de bloqueio de uma máquina sem time, com o QR e o código V26A"><figcaption>A tela de bloqueio de uma máquina sem time.</figcaption></figure>
+<h3>Abrir o modo no celular</h3>
+<ol>
+  <li>No computador, abra a tela de gestão e clique em <strong>Celular</strong>.</li>
+  <li>Aponte a câmera do celular para o QR que aparece. O celular abre o hotconfig da sede no modo <strong>Vincular times</strong>.</li>
+</ol>
+<figure><img src="../fig/pt/celular.webp" alt="O diálogo Abrir no celular, com o QR do link da sede"><figcaption>O QR do link da sede.</figcaption></figure>
+<p class="nota">Este QR leva a chave da sede, como o link de gestão. Mostre só para a equipe e não deixe no projetor. Ele fecha sozinho em 2 minutos.</p>
+<h3>Vincular uma máquina</h3>
+<figure><img src="../fig/pt/vincular.webp" alt="O modo Vincular times no celular"><figcaption>O botão para ler o QR (1) e o campo para digitar o código (2).</figcaption></figure>
+<ol>
+  <li>Toque em <strong>Ler o QR da máquina</strong> (1) e aponte para o QR na tela da máquina. Se a câmera não funcionar, digite o código (2).</li>
+  <li>Escolha o time. Os times sem máquina aparecem primeiro. O lugar vem da lista de times. Se quiser, mude o lugar.</li>
+  <li>Toque em <strong>Vincular à V26A</strong>. Se o time já está em outra máquina, o celular pergunta se deve movê-lo.</li>
+</ol>
+<figure><img src="../fig/pt/vincular-time.webp" alt="A escolha do time para a máquina V26A"><figcaption>A escolha do time para a máquina V26A.</figcaption></figure>
+<p>A máquina com a camada de telemetria nova troca o QR pelo nome do time em poucos segundos. Nas outras, o nome aparece na próxima vez que a tela travar.</p>
+<p>Em <strong>Últimos vínculos</strong>, <strong>Desfazer</strong> volta o que você fez neste celular. Ler o QR de uma máquina que já tem time mostra o time e o histórico, com <strong>Trocar o time</strong> e <strong>Tirar o time desta máquina</strong>.</p>
+<h3>Quando o código aparece</h3>
+<p>O campo <strong>Código da máquina na tela de bloqueio</strong> do <a href="#configureitor">configureitor</a> escolhe:</p>
+<table>
+  <tr><th>Opção</th><th>O que a tela mostra</th></tr>
+  <tr><td>Automático</td><td>O código e o QR só quando a sede tem times cadastrados (à mão, importados ou enviados pelo juiz). Os times que o login do juiz cria sozinho não contam.</td></tr>
+  <tr><td>Sempre</td><td>O código e o QR também sem lista de times. O celular pede o nome do time.</td></tr>
+  <tr><td>Nunca</td><td>A tela de uma máquina qualquer, sem código nem QR. Use quando a sede não associa time a máquina.</td></tr>
+</table>
+<p>O código também aparece nos cartões da tela de gestão e na visão <a href="#times">Times</a>, e a busca acha a máquina por ele. Na máquina com time, o código fica pequeno, no rodapé ou num canto da tela.</p>
+<p class="nota">O QR da tela leva só o endereço <code>/m/</code> e o código, sem chave. Lido pela câmera comum do celular, ele abre uma página que explica o que fazer. Sozinho, o código não dá acesso a nada.</p>
 </section>
 
 <section id="sala">
@@ -540,6 +577,7 @@
 <h2>Temas da tela de bloqueio</h2>
 <p>A tela de bloqueio cobre a máquina travada e mostra a sede, o lugar, o time e o logotipo. A página <code>/lock/</code> mostra uma prévia de cada tema. O tema é escolhido no campo <strong>Tema da tela de bloqueio</strong> do <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/pt/tela-de-bloqueio.webp" alt="A prévia dos temas da tela de bloqueio"><figcaption>Os temas disponíveis.</figcaption></figure>
+<p>Na sede com a lista de times, a máquina sem time mostra um código e um QR para a equipe vincular o time. Veja <a href="#vincular">Vincular times pelo celular</a>.</p>
 <p>Sem rede, a equipe da sala destrava uma máquina com a <a href="#senha-da-tela">senha para destravar a tela</a>.</p>
 </section>
 

@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import auth, fsdb
 from ..errors import erro
-from ..services import alerts, command_log, disco, logs, presence
+from ..services import alerts, codigo_maquina, command_log, disco, logs, presence
 from ..services import machines as m
 from ..services import eventos
 from ..services.notify import notify
@@ -381,7 +381,11 @@ async def list_machines(
     # `disk_low`: a home abaixo de MIN_HOME_FREE_GB no último status. A tela
     # da sede tira essas máquinas do destrave em lote (services/disco.py)
     minimo = disco.minimo_home_mb(image)
+    # o código curto da tela de bloqueio, calculado sobre a sede inteira (o
+    # filtro `active_since` não pode mudar o código de ninguém)
+    codigos = codigo_maquina.da_sede(image)
     for maq in maquinas:
+        maq["code"] = codigos.get(maq["mac"]) or codigo_maquina.da_maquina(image, maq["mac"])
         status = maq.get("status") or {}
         livre = (status.get("sysdisk") or {}).get("home_free_mb")
         maq["home_in_ram"] = disco.home_na_ram(status)
@@ -403,7 +407,8 @@ async def list_machines(
 async def get_machine(
     image: str, mac: str, p=Depends(auth.require_image_access(service_scope="machines:read"))
 ) -> dict:
-    return m.get_machine(image, m.normalize_mac(mac))
+    mac = m.normalize_mac(mac)
+    return {**m.get_machine(image, mac), "code": codigo_maquina.da_maquina(image, mac)}
 
 
 def comandos_bloqueados(image: str, *, is_admin: bool) -> dict[str, str]:

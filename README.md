@@ -77,7 +77,9 @@ id + token), `/criar/` (criar a própria imagem com código de convite, ou pedir
 acesso), `/admin/` (console, uma aba por assunto: imagens, modelos e camadas;
 para a administração, também pessoas, chaves e sistema),
 `/configureitor/?id=…&tk=…` (configuração da imagem), `/hotconfig/?id=…&tk=…`
-(painel do laboratório), `/lock/` (temas da tela de bloqueio), `/api/v1/docs`
+(painel do laboratório; `#vincular` no fim do link abre o modo celular de
+vincular times), `/m/<código>` (a página que o QR da tela de bloqueio abre na
+câmera comum do celular), `/lock/` (temas da tela de bloqueio), `/api/v1/docs`
 (API navegável).
 
 ## Quem cria imagens

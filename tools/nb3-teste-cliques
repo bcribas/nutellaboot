@@ -1,0 +1,726 @@
+#!/usr/bin/env python3
+"""nb3-teste-cliques: clica de verdade nas telas e confere cada efeito na API.
+
+Sobe o servidor de mentira do `tools/nb3-manual-figuras` (dados de mentira, num
+diretório temporário) e um Firefox sem tela falando WebDriver. O clique é o do
+WebDriver (`ElementClick`, `ElementSendKeys`, `PerformActions`), não o
+`.click()` por JavaScript: ele falha quando outro elemento cobre o botão ou o
+botão não está visível, que é o que a pessoa sente. Foi assim que apareceram o
+aviso cobrindo o botão Vincular no celular e o rodapé fixo cobrindo o último
+time da lista (12/2026), com a suíte inteira passando.
+
+**Tela nova, aba nova, botão novo ou mudança visível de tela entram aqui no
+mesmo commit**: um roteiro novo (`@roteiro(...)`) ou passos novos num que já
+existe. `tests/test_teste_cliques.py` recusa tela de `web/` fora de
+`TELAS_COBERTAS`, e `TELAS_SEM_ROTEIRO` só diminui.
+
+    tools/nb3-teste-cliques                 # todos os roteiros
+    tools/nb3-teste-cliques --so vincular   # só os roteiros com este texto no nome
+    tools/nb3-teste-cliques --listar
+
+A porta padrão é 8897: a 8890 é a do `tools/nb3-dev`. Sai com 1 se algum passo
+falhar, e um passo que lança erro não esconde os roteiros seguintes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import urllib.parse
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+# As telas de web/ (o diretório; "/" é a página inicial). As que já existiam
+# antes do roteiro ficaram de fora, e essa lista só diminui: tela nova entra
+# num roteiro.
+TELAS_SEM_ROTEIRO = frozenset({"/", "admin", "criar", "dashboard", "laboratorios", "lock", "manual"})
+
+# A tela de bloqueio da camada 2026.12.1, a última sem o bloco `machine` do
+# lockinfo: as máquinas que não rebootaram continuam com ela, e o lockinfo de
+# `tela=1` tem de servir a ela para sempre (como a invariante 10).
+REV_TELA_ANTIGA = "1999644"
+
+# os temas de client/telemetry/usr/share/maratona-lock/themes/: tema novo entra aqui
+TEMAS = ("classico", "animado", "minimal")
+
+ROTEIROS: list[dict] = []
+
+
+def roteiro(nome: str, telas: tuple[str, ...]):
+    def registrar(fn):
+        ROTEIROS.append({"nome": nome, "telas": telas, "fn": fn})
+        return fn
+    return registrar
+
+
+# --- o contexto e os atalhos --------------------------------------------------
+
+class Ctx:
+    ff = None
+    srv = None
+    cred: dict = {}
+    figs = None
+    falhas: list[str] = []
+    secao = ""
+
+
+c = Ctx()
+
+
+def confere(cond, msg):
+    print(("  ok    " if cond else "  FALHA ") + msg)
+    if not cond:
+        c.falhas.append(f"[{c.secao}] {msg}")
+
+
+def ref(sel, texto=None):
+    e = c.ff.js(
+        "const [sel, txt] = arguments;"
+        "const vis = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; };"
+        "const xs = [...document.querySelectorAll(sel)].filter(vis);"
+        "return (txt == null ? xs[0] : xs.find((x) => x.textContent.includes(txt))) || null;",
+        sel, texto)
+    if not e:
+        raise RuntimeError(f"sem elemento visível: {sel} {texto or ''}")
+    return next(iter(e.values())) if isinstance(e, dict) else e
+
+
+def clicar(sel, texto=None):
+    c.ff.comando("WebDriver:ElementClick", {"id": ref(sel, texto)})
+    time.sleep(0.25)
+
+
+def opcao(sel):
+    """`<option>` de um `<select>` fechado não tem área: o WebDriver a escolhe
+    assim mesmo, sem o filtro de visível."""
+    i = c.ff.comando("WebDriver:FindElement", {"using": "css selector", "value": sel})["value"]
+    c.ff.comando("WebDriver:ElementClick", {"id": next(iter(i.values()))})
+    time.sleep(0.25)
+
+
+def duplo(sel, texto=None):
+    origem = {"element-6066-11e4-a52e-4f735466cecf": ref(sel, texto)}
+    c.ff.comando("WebDriver:PerformActions", {"actions": [{
+        "type": "pointer", "id": "rato", "parameters": {"pointerType": "mouse"},
+        "actions": [{"type": "pointerMove", "origin": origem, "x": 0, "y": 0},
+                    {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0},
+                    {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]}]})
+    c.ff.comando("WebDriver:ReleaseActions")
+    time.sleep(0.4)
+
+
+def digitar(sel, texto, limpar=True):
+    i = ref(sel)
+    if limpar:
+        c.ff.comando("WebDriver:ElementClear", {"id": i})
+    c.ff.comando("WebDriver:ElementSendKeys", {"id": i, "text": texto})
+    time.sleep(0.3)
+
+
+def limpar_campo(sel):
+    c.ff.comando("WebDriver:ElementClear", {"id": ref(sel)})
+    c.ff.js("document.querySelector(arguments[0]).dispatchEvent(new Event('input'));", sel)
+    time.sleep(0.3)
+
+
+ENTER = ""
+
+# roda no reino da página: o import() do Marionette carrega OUTRO exemplar do
+# módulo, e o evento que ele dispara faz a página redesenhar com o estado dela
+NA_PAGINA = ("const s = document.createElement('script'); s.type = 'module';"
+             "s.textContent = arguments[0]; document.head.append(s);")
+
+
+def txt(sel):
+    return c.ff.js("const e = document.querySelector(arguments[0]); return e ? e.textContent : null;", sel)
+
+
+def todos(sel):
+    return c.ff.js(
+        "return [...document.querySelectorAll(arguments[0])]"
+        ".filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; })"
+        ".map((x) => x.textContent.trim());", sel)
+
+
+def existe(sel):
+    return c.ff.js("const e = document.querySelector(arguments[0]); if (!e) return false;"
+                   "const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0;", sel)
+
+
+def espera(cond_js, segundos=10, *args):
+    fim = time.time() + segundos
+    while time.time() < fim:
+        if c.ff.js(cond_js, *args):
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def ultimo_toast():
+    return c.ff.js("const ts = [...document.querySelectorAll('.toast')]; return ts.length ? ts[ts.length - 1].textContent : '';")
+
+
+def navegar(url, seletor):
+    c.ff.abrir("about:blank")
+    c.ff.abrir(url)
+    c.ff.esperar(seletor)
+    time.sleep(0.4)
+
+
+def janela(largura, altura):
+    c.ff.comando("WebDriver:SetWindowRect", {"width": largura, "height": altura})
+
+
+def api(token=None):
+    import httpx
+    return httpx.Client(base_url=c.srv.url, headers={"Authorization": f"Bearer {token or c.cred['token_sede']}"}, timeout=30)
+
+
+def codigos() -> dict[int, str]:
+    lista = api().get(f"/api/v1/site-images/{c.figs.SEDE}/machines").json()["machines"]
+    por_mac = {m["mac"]: m["code"] for m in lista}
+    return {n: por_mac[c.figs.mac(n)] for n in range(1, 11)}
+
+
+def vinculo(n):
+    mac = c.figs.mac(n)
+    return api().get(f"/api/v1/site-images/{c.figs.SEDE}/machines/{mac}").json().get("binding")
+
+
+def link_sede(hash_=""):
+    return f"{c.srv.url}/hotconfig/?id={c.figs.SEDE}&tk={c.cred['token_sede']}{hash_}"
+
+
+# A câmera de mentira: um canvas com o QR do texto, como vídeo. O Firefox não
+# tem BarcodeDetector, então a leitura passa pelo jsQR, como num iPhone.
+CAMERA_QR = """
+const texto = arguments[0];
+window.__streams = [];
+navigator.mediaDevices.getUserMedia = async () => {
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480;
+  const g = cv.getContext('2d');
+  const { desenharQr } = await import('/hotconfig/qr.js');
+  const xml = new XMLSerializer().serializeToString(desenharQr(texto, 380));
+  const img = new Image(); img.src = 'data:image/svg+xml;base64,' + btoa(xml);
+  await img.decode();
+  const pinta = () => { g.fillStyle = '#888'; g.fillRect(0, 0, 640, 480); g.drawImage(img, 130, 50, 380, 380); };
+  pinta(); setInterval(pinta, 100);
+  const s = cv.captureStream(10); window.__streams.push(s); return s;
+};
+"""
+CAMERA_VAZIA = """
+window.__streams = [];
+navigator.mediaDevices.getUserMedia = async () => {
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480;
+  const g = cv.getContext('2d'); const pinta = () => { g.fillStyle = '#777'; g.fillRect(0, 0, 640, 480); };
+  pinta(); setInterval(pinta, 100);
+  const s = cv.captureStream(10); window.__streams.push(s); return s;
+};
+"""
+CAMERA_NEGADA = "navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('negada', 'NotAllowedError'); };"
+CAMERA_DESLIGADA = "return (window.__streams || []).every((s) => s.getTracks().every((t) => t.readyState === 'ended'));"
+
+
+# --- os roteiros ----------------------------------------------------------------
+
+@roteiro("painel-codigo", ("hotconfig",))
+def painel_codigo():
+    """Os cartões com o código, a busca pelo código e o detalhe."""
+    cod = codigos()
+    janela(1280, 860)
+    navegar(link_sede(), "#grid .mcard")
+    na_tela = sorted(c.ff.js("return [...document.querySelectorAll('#grid .mcard .codigo')].map((x) => x.textContent);"))
+    confere(na_tela == sorted(cod.values()), f"cada cartão mostra o código da API: {na_tela}")
+    for q, esperado in [("v26a", [cod[9]]), (cod[9][:3].lower(), [cod[9]]), ("Os Recursivos", [cod[2]]),
+                        (c.figs.mac(9), [cod[9]])]:
+        digitar("#search", q)
+        vis = todos("#grid .mcard .codigo")
+        confere(vis == esperado, f"busca {q!r} -> {vis}")
+    alvo = next((x for x in cod.values() if "1" in x or "0" in x), None)
+    if alvo:
+        torto = alvo.replace("1", "I").replace("0", "O")
+        digitar("#search", torto.lower())
+        confere(alvo in todos("#grid .mcard .codigo"), f"busca {torto!r} acha {alvo} (O vira 0, I vira 1)")
+    digitar("#search", "xyz-nada")
+    confere(todos("#grid .mcard") == [], "busca sem resultado esvazia a grade")
+    limpar_campo("#search")
+    duplo("#grid .mcard .nome", "Os Recursivos")
+    c.ff.esperar(".detail h2")
+    confere((txt(".detail h2 .codigo") or "") == cod[2], f"o detalhe mostra o código no título: {txt('.detail h2')!r}")
+    clicar(".detail button", "Fechar")
+    confere(not existe(".detail h2"), "Fechar fecha o detalhe")
+
+
+@roteiro("celular-dialogo", ("hotconfig",))
+def celular_dialogo():
+    """O botão Celular: o QR do próprio link, Copiar, o prazo."""
+    janela(1280, 860)
+    navegar(link_sede(), "#grid .mcard")
+    c.ff.js("window.__copiado = null; navigator.clipboard.writeText = async (x) => { window.__copiado = x; };")
+    clicar("#celularbtn")
+    confere(existe("dialog[open] .celular-moldura svg"), "abre o diálogo com o QR")
+    conta1 = txt("dialog[open] .acoes-dlg .muted") or ""
+    confere("2:00" in conta1 or "1:59" in conta1, f"mostra o prazo: {conta1!r}")
+    time.sleep(2.2)
+    conta2 = txt("dialog[open] .acoes-dlg .muted") or ""
+    confere(conta2 != conta1 and "1:5" in conta2, f"o prazo corre: {conta2!r}")
+    clicar("dialog[open] .acoes-dlg button", "Copiar")
+    confere(c.ff.js("return window.__copiado;") == link_sede("#vincular"), "Copiar o link copia o link do modo celular")
+    confere("Copiado" in (txt("dialog[open] .acoes-dlg") or ""), "o botão diz Copiado")
+    lido = c.ff.js_async("""
+      const done = arguments[arguments.length - 1];
+      (async () => {
+        await import('/vendor/jsQR.js').catch(() => null);
+        const svg = document.querySelector('dialog[open] .celular-moldura svg');
+        const img = new Image(); img.src = 'data:image/svg+xml;base64,' + btoa(new XMLSerializer().serializeToString(svg));
+        await img.decode();
+        const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400;
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.drawImage(img, 0, 0, 400, 400);
+        const r = window.jsQR ? window.jsQR(g.getImageData(0, 0, 400, 400).data, 400, 400) : null;
+        done(r ? r.data : (window.jsQR ? 'ilegível' : 'sem jsQR'));
+      })().catch((e) => done('erro ' + e));
+    """)
+    confere(lido == link_sede("#vincular"), "o QR do diálogo, lido pelo jsQR, é o link do modo celular")
+    clicar("dialog[open] .acoes-dlg button.primary")
+    confere(not existe("dialog[open]"), "Fechar fecha")
+    # o prazo fecha sozinho: o relógio da página corre 200 vezes mais rápido
+    c.ff.js("const si = window.setInterval; window.setInterval = (f, ms) => si(f, Math.max(1, ms / 200));")
+    clicar("#celularbtn")
+    confere(espera("return !document.querySelector('dialog[open]');", 8), "fecha sozinho no fim do prazo")
+    navegar(f"{c.srv.url}/hotconfig/?id={c.figs.SEDE}", "#celularbtn")
+    confere(c.ff.js("return document.querySelector('#celularbtn').disabled && document.querySelector('#bind_celular').disabled;"),
+            "aberto sem a chave no link, Celular e Vincular pelo celular ficam apagados")
+
+
+@roteiro("times-codigo", ("hotconfig",))
+def times_codigo():
+    """A visão Times: o código na coluna, na busca e nas máquinas sem time."""
+    cod = codigos()
+    janela(1280, 860)
+    navegar(link_sede(), "#grid .mcard")
+    clicar("#views button[data-view=times]")
+    c.ff.esperar("#ros_table table")
+    col = c.ff.js("return [...document.querySelectorAll('#ros_table tbody tr')].map((tr) => (tr.querySelector('.codigo') || {}).textContent || '');")
+    confere(sorted(x for x in col if x) == sorted(cod[n] for n in range(1, 9)), f"a coluna Máquina mostra os códigos: {col}")
+    digitar("#ros_search", cod[1].lower())
+    linhas = todos("#ros_table tbody tr")
+    confere(len(linhas) == 1 and "Bits e Bytes" in linhas[0], "a busca pelo código acha o time")
+    digitar("#ros_search", "Pilha")
+    linhas = todos("#ros_table tbody tr")
+    confere(len(linhas) == 1 and "Pilha Cheia" in linhas[0], "a busca pelo nome continua")
+    chips = c.ff.js("return [...document.querySelectorAll('#bind_noteam button')].map((b) => [b.textContent, b.title]);")
+    confere(sorted(chips) == sorted([[cod[9], c.figs.mac(9)], [cod[10], c.figs.mac(10)]]),
+            f"máquinas sem time pelo código, com o MAC no title: {chips}")
+    clicar("#bind_noteam button", cod[9])
+    c.ff.esperar(".detail h2")
+    confere((txt(".detail h2 .codigo") or "") == cod[9], "o botão abre a máquina certa")
+    clicar(".detail button", "Fechar")
+    clicar("#bind_celular")
+    confere(existe("dialog[open] .celular-moldura svg"), "Vincular pelo celular abre o diálogo do QR")
+    clicar("dialog[open] .acoes-dlg button.primary")
+
+
+@roteiro("idioma-painel", ("hotconfig",))
+def idioma_painel():
+    """O seletor de idioma do painel e os textos novos."""
+    janela(1280, 860)
+    navegar(link_sede(), "#grid .mcard")
+    clicar("#lang button", "EN")
+    time.sleep(0.6)
+    confere(txt("#celularbtn") == "Phone", f"o botão Celular em inglês: {txt('#celularbtn')!r}")
+    confere("code" in (c.ff.js("return document.querySelector('#search').placeholder;") or ""), "a busca diz que acha pelo código")
+    clicar("#lang button", "ES")
+    time.sleep(0.6)
+    confere(txt("#celularbtn") == "Celular", f"em espanhol: {txt('#celularbtn')!r}")
+    clicar("#lang button", "PT")
+    time.sleep(0.6)
+
+
+@roteiro("vincular-inicio", ("hotconfig",))
+def vincular_inicio():
+    """A primeira tela do modo celular, o ? e o código digitado."""
+    cod = codigos()
+    janela(390, 844)
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    confere(not existe("header.topbar") and c.ff.js("return document.body.classList.contains('vinculando');"), "a barra de cima some")
+    confere("8 de 10" in txt(".vc-progresso"), f"progresso: {txt('.vc-progresso')!r}")
+    confere(not existe(".vc-recentes") and "null" not in (txt("#pane_vincular") or ""), "sem Últimos vínculos e sem 'null' no começo")
+    clicar(".vc-topo .vc-volta")  # o "?"
+    aberto = espera("const p = document.querySelector('.ajuda-painel'); return p && !p.hidden && p.getBoundingClientRect().width > 0;", 6)
+    href = c.ff.js("const a = document.querySelector('.ajuda-painel .ajuda-link'); return a ? a.getAttribute('href') : '';")
+    confere(aberto and href.endswith("#vincular"), f"o ? abre a seção vincular do manual: {href!r}")
+    confere("celular" in (txt(".ajuda-painel .ajuda-corpo") or "").lower(), "o texto da seção aparece")
+    clicar(".ajuda-painel .ajuda-fechar")
+    clicar(".vc-digitar button")
+    confere("digite" in ultimo_toast().lower(), f"Abrir vazio pede o código: {ultimo_toast()!r}")
+    digitar("#vc_codigo", "ZZZZ")
+    clicar(".vc-digitar button")
+    confere("ZZZZ" in ultimo_toast(), f"código que não existe: {ultimo_toast()!r}")
+    # o aviso de erro fica 7 s: não pode cobrir o botão do rodapé
+    digitar("#vc_codigo", cod[9].lower() + ENTER)
+    confere(txt(".vc-codigo") == cod[9], "Enter no campo abre a máquina")
+    clicar(".vc-time", "Laço Infinito")
+    confere(not c.ff.js("return document.querySelector('.vc-rodape .primary').disabled;"), "com o aviso na tela, o botão Vincular continua tocável")
+
+
+@roteiro("vincular-time", ("hotconfig",))
+def vincular_time():
+    """Escolher o time, vincular e desfazer."""
+    cod = codigos()
+    janela(390, 844)
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    digitar("#vc_codigo", cod[9] + ENTER)
+    confere("Sem máquina (2)" in (txt("#pane_vincular") or ""), "a seção Sem máquina com 2")
+    confere(c.ff.js("return document.querySelector('.vc-rodape .primary').disabled;"), "Vincular apagado sem escolha")
+    digitar("#vc_busca", "pilha")
+    confere(todos(".vc-time b") == ["Pilha Cheia"], f"a busca na lista de times: {todos('.vc-time b')}")
+    limpar_campo("#vc_busca")
+    # o último da lista precisa ficar acima do rodapé fixo
+    ultimo = c.ff.js("const ts = [...document.querySelectorAll('.vc-time')]; return ts[ts.length - 1].querySelector('b').textContent;")
+    clicar(".vc-time", ultimo)
+    confere(c.ff.js("return [...document.querySelectorAll('.vc-time')].pop().getAttribute('aria-pressed');") == "true",
+            "o último time da lista é tocável (o rodapé não o cobre)")
+    clicar(".vc-time", "Laço Infinito")
+    confere(c.ff.js("return document.querySelector('#vc_lugar').value;") == "A09",
+            "o lugar vem da lista e acompanha o time tocado (não fica o do time tocado antes)")
+    digitar("#vc_lugar", "B7")
+    clicar(".vc-time", "Pilha Cheia")
+    confere(c.ff.js("return document.querySelector('#vc_lugar').value;") == "B7", "o lugar digitado não é apagado ao trocar de time")
+    digitar("#vc_lugar", "A09")
+    clicar(".vc-time", "Laço Infinito")
+    confere(c.ff.js("return [...document.querySelectorAll('.vc-time')].find((b) => b.textContent.includes('Laço Infinito')).getAttribute('aria-pressed');") == "true",
+            "o time fica marcado")
+    clicar(".vc-rodape .primary")
+    espera("return Boolean(document.querySelector('.vc-progresso'));", 5)
+    b = vinculo(9)
+    confere(b and b.get("user_id") == "t09" and b.get("seat") == "A09" and b.get("source") == "hotconfig", f"gravou: {b}")
+    confere(cod[9] in ultimo_toast() and "Laço Infinito" in ultimo_toast(), f"aviso: {ultimo_toast()!r}")
+    confere("9 de 10" in txt(".vc-progresso"), "o progresso sobe")
+    clicar(".vc-recentes button", "Desfazer")
+    time.sleep(0.8)
+    confere(vinculo(9) is None, "Desfazer tira o vínculo")
+    confere(not existe(".vc-recentes"), "o vínculo desfeito sai da lista")
+
+
+@roteiro("vincular-maquina", ("hotconfig",))
+def vincular_maquina():
+    """A máquina que já tem time: ler a próxima, trocar, mover, tirar."""
+    cod = codigos()
+    janela(390, 844)
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    digitar("#vc_codigo", cod[1] + ENTER)
+    confere(txt(".vc-time-atual") == "Bits e Bytes", "mostra o time atual")
+    espera("return (document.querySelector('.vc-recentes') || {}).textContent?.includes('Bits e Bytes');", 5)
+    confere("Bits e Bytes" in (txt(".vc-recentes") or ""), "mostra o histórico")
+    c.ff.js(CAMERA_VAZIA)
+    clicar(".vincular .vc-grande.primary")  # Ler a próxima
+    confere(existe(".vc-video"), "Ler a próxima abre a câmera")
+    clicar(".vc-cab .vc-volta")  # Cancelar
+    confere(existe(".vc-progresso"), "Cancelar volta ao começo")
+    digitar("#vc_codigo", cod[1] + ENTER)
+    clicar(".vincular .vc-grande", "Trocar o time")
+    confere(txt(".vc-codigo") == cod[1], "Trocar o time abre a escolha")
+    clicar(".vc-time", "Bits e Bytes")
+    confere(c.ff.js("return document.querySelector('.vc-rodape .primary').disabled;"), "o time que já está aqui não habilita o botão")
+    clicar(".vc-time", "Os Recursivos")
+    clicar(".vc-rodape .primary")
+    confere(existe("dialog[open]") and cod[2] in (txt("dialog[open]") or ""), "pergunta antes de mover, dizendo de onde o time sai")
+    clicar("dialog[open] .acoes-dlg button", "Cancelar")
+    confere((vinculo(1) or {}).get("user_id") == "t01" and (vinculo(2) or {}).get("user_id") == "t02", "Cancelar não muda nada")
+    clicar(".vc-time", "Os Recursivos")
+    clicar(".vc-rodape .primary")
+    clicar("dialog[open] .acoes-dlg button.primary")
+    time.sleep(0.8)
+    confere((vinculo(1) or {}).get("user_id") == "t02" and vinculo(2) is None, "Mover leva o time e deixa a outra máquina sem time")
+    confere((vinculo(1) or {}).get("seat") == "A02", f"o lugar vai com o time da lista: {vinculo(1)}")
+    clicar(".vc-recentes button", "Desfazer")
+    time.sleep(0.8)
+    confere((vinculo(1) or {}).get("user_id") == "t01" and (vinculo(2) or {}).get("user_id") == "t02", "Desfazer devolve as duas")
+    confere([(vinculo(n) or {}).get("seat") for n in (1, 2)] == ["A01", "A02"], "Desfazer devolve os lugares")
+    digitar("#vc_codigo", cod[3] + ENTER)
+    clicar(".vincular .danger")
+    clicar("dialog[open] .acoes-dlg button", "Cancelar")
+    confere((vinculo(3) or {}).get("user_id") == "t03", "Cancelar não tira")
+    clicar(".vincular .danger")
+    clicar("dialog[open] .acoes-dlg .danger")
+    time.sleep(0.8)
+    confere(vinculo(3) is None, "Tirar o time desvincula")
+    confere("7 de 10" in txt(".vc-progresso"), "o progresso desce")
+    clicar(".vc-recentes button", "Desfazer")
+    time.sleep(0.8)
+    confere((vinculo(3) or {}).get("user_id") == "t03", "Desfazer devolve o time tirado")
+
+
+@roteiro("vincular-camera", ("hotconfig",))
+def vincular_camera():
+    """A câmera: lê o QR /m/, desliga ao sair, ignora o QR com a chave."""
+    cod = codigos()
+    janela(390, 844)
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    c.ff.js(CAMERA_QR, f"https://outro-servidor.exemplo/m/{cod[10]}")
+    clicar(".vincular .vc-grande.primary")
+    confere(espera("return document.querySelector('.vc-codigo')?.textContent === arguments[0];", 12, cod[10]),
+            f"a câmera lê o QR /m/{cod[10]} (de qualquer servidor) e abre a máquina")
+    confere(c.ff.js(CAMERA_DESLIGADA), "a câmera desliga depois de ler")
+    c.ff.js(CAMERA_VAZIA)
+    clicar(".vc-cab .vc-volta")  # Ler outra
+    time.sleep(1.5)
+    confere(existe(".vc-video") and not existe(".vc-codigo"), "Ler outra volta para a câmera")
+    clicar(".vincular > .vc-grande")  # Digitar o código
+    confere(existe(".vc-progresso"), "Digitar o código volta ao começo")
+    confere(c.ff.js(CAMERA_DESLIGADA), "sair da tela desliga a câmera")
+    c.ff.js(CAMERA_QR, link_sede("#vincular"))
+    clicar(".vincular .vc-grande.primary")
+    time.sleep(4)
+    confere(existe(".vc-video") and not existe(".vc-codigo"), "o QR do botão Celular (com a chave) não abre nada")
+    clicar(".vc-cab .vc-volta")
+    c.ff.js(CAMERA_NEGADA)
+    clicar(".vincular .vc-grande.primary")
+    time.sleep(1)
+    confere("câmera" in " ".join(todos(".vincular p")), "câmera negada: a tela manda digitar o código")
+    clicar(".vc-cab .vc-volta")
+
+
+@roteiro("vincular-prefixo-idioma-painel", ("hotconfig",))
+def vincular_prefixo():
+    """Duas máquinas com o mesmo começo de código, o idioma e o Painel."""
+    import httpx
+    from server.app.services import codigo_maquina as cm
+
+    cod = codigos()
+    janela(390, 844)
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    c.ff.js(NA_PAGINA, "import { setLang } from '/common/i18n.js'; setLang('en');")
+    time.sleep(0.8)
+    confere(txt(".vc-topo h1") == "Link teams", f"o idioma novo redesenha o modo celular: {txt('.vc-topo h1')!r}")
+    c.ff.js(NA_PAGINA, "import { setLang } from '/common/i18n.js'; setLang('pt');")
+    time.sleep(0.8)
+    pref, n = cod[9][:3], 0
+    while True:
+        n += 1
+        extra = f"02-00-{n >> 16 & 255:02x}-{n >> 8 & 255:02x}-{n & 255:02x}-01"
+        if cm.bruto(extra)[:3] == pref and cm.bruto(extra) != cod[9]:
+            break
+    S = c.figs.SEDE
+    chave = (c.srv.dados / "site-images" / S / "machine.key").read_text().strip()
+    r = httpx.post(f"{c.srv.url}/api/v1/site-images/{S}/machines/{extra}/status", headers={"X-NB-Machine-Key": chave},
+                   json=c.figs.status(11, imagem=S), timeout=30)
+    confere(r.status_code == 200, f"a máquina extra {cm.bruto(extra)}, com o começo da {cod[9]}")
+    navegar(link_sede("#vincular"), ".vc-progresso")
+    digitar("#vc_codigo", pref + ENTER)
+    opcoes = todos(".vc-time b")
+    confere(sorted(opcoes) == sorted([cod[9], cm.bruto(extra)]), f"três letras com duas máquinas: a tela pergunta qual {opcoes}")
+    clicar(".vc-time", cm.bruto(extra))
+    confere(txt(".vc-codigo") == cm.bruto(extra), "a escolha abre a máquina certa")
+    clicar(".vc-cab .vc-volta")
+    clicar(".vc-cab .vc-volta")
+    digitar("#vc_codigo", cod[9] + ENTER)
+    confere(txt(".vc-codigo") == cod[9], "o código inteiro vence o começo comum")
+    clicar(".vc-cab .vc-volta")
+    clicar(".vc-cab .vc-volta")
+    clicar(".vc-topo button", "Painel")
+    confere(existe("#grid .mcard") and not c.ff.js("return document.body.classList.contains('vinculando');"), "Painel volta à grade")
+
+
+@roteiro("configureitor-codigo-sempre", ("configureitor", "hotconfig"))
+def configureitor_sempre():
+    """O campo do código no configureitor e a sala sem lista de times."""
+    L = c.figs.LAB
+    lab = api(c.cred["token_lab"])
+    janela(1280, 860)
+    navegar(f"{c.srv.url}/configureitor/?id={L}&tk={c.cred['token_lab']}", "#form .field")
+    achar = ("const f = [...document.querySelectorAll('#form .field')]"
+             ".find((x) => x.textContent.includes('Código da máquina na tela de bloqueio'));")
+    campo = c.ff.js(achar + "if (!f) return null; f.scrollIntoView();"
+                    "return [...f.querySelectorAll('option')].map((o) => [o.value, o.selected]);")
+    confere(campo and [o[0] for o in campo] == ["auto", "always", "never"] and campo[0][1],
+            f"o campo com as três opções, Automático marcado: {campo}")
+    c.ff.js(achar + "f.querySelector('select').id = 'campo_lmc';")
+    opcao("#campo_lmc option[value=always]")
+    clicar("#save")
+    espera("return !document.querySelector('#save').disabled;", 8)
+    time.sleep(0.6)
+    v = lab.get(f"/api/v1/site-images/{L}/config").json()["values"].get("LOCK_MACHINE_CODE")
+    confere(v == "always", f"Salvar grava Sempre: {v!r}")
+    janela(390, 844)
+    navegar(f"{c.srv.url}/hotconfig/?id={L}&tk={c.cred['token_lab']}#vincular", ".vc-progresso")
+    confere("sem time: 6" in txt(".vc-progresso"), f"progresso sem lista: {txt('.vc-progresso')!r}")
+    alvo = lab.get(f"/api/v1/site-images/{L}/machines").json()["machines"][0]
+    digitar("#vc_codigo", alvo["code"] + ENTER)
+    confere(existe("#vc_livre"), "sem lista, o celular pede o nome do time")
+    digitar("#vc_livre", "Time da Sala 3")
+    clicar(".vc-rodape .primary")
+    time.sleep(0.8)
+    mac = alvo["mac"]
+    b = lab.get(f"/api/v1/site-images/{L}/machines/{mac}").json().get("binding")
+    confere(b and b.get("name") == "Time da Sala 3", f"o vínculo pelo nome digitado: {b}")
+
+
+@roteiro("pagina-m", ("m",))
+def pagina_m():
+    """A página que a câmera comum do celular abre pelo QR da tela."""
+    cod = codigos()
+    janela(390, 844)
+    for caminho, esperado in [(f"/m/{cod[9]}", cod[9]), (f"/m/{cod[9].lower()}", cod[9]), ("/m/?ab-12", "AB12"),
+                              ("/m/%E0%A4%A", "E0A4A"), ("/m/", "—")]:
+        navegar(c.srv.url + caminho, "#codigo")
+        confere(txt("#codigo") == esperado, f"{caminho} mostra {txt('#codigo')!r}")
+    clicar(".ajuda-botao")
+    aberto = espera("const p = document.querySelector('.ajuda-painel'); return p && !p.hidden;", 6)
+    href = c.ff.js("const a = document.querySelector('.ajuda-painel .ajuda-link'); return a ? a.getAttribute('href') : '';")
+    confere(aberto and href.endswith("#vincular"), f"o ? abre a seção vincular: {href!r}")
+    for lingua, palavra in [("en", "Site staff"), ("es", "Equipo de la sede")]:
+        c.ff.js("localStorage.setItem('nb3-lang', arguments[0]);", lingua)
+        navegar(f"{c.srv.url}/m/{cod[9]}", "#codigo")
+        confere(palavra in (txt("#equipe") or ""), f"/m/ em {lingua}")
+    c.ff.js("localStorage.setItem('nb3-lang', 'pt');")
+
+
+@roteiro("tela-de-bloqueio-codigo", ("temas-da-tela-de-bloqueio",))
+def tela_bloqueio():
+    """O lockinfo do servidor nos três temas, na tela nova e na antiga."""
+    import httpx
+
+    cod = codigos()
+    S = c.figs.SEDE
+    janela(1280, 720)
+    boot = (c.srv.dados / "site-images" / S / "boot.key").read_text().strip()
+
+    def lockinfo(n, tela):
+        mac = c.figs.mac(n)
+        return httpx.get(f"{c.srv.url}/boot/v3/{S}/lockinfo/{mac}?tela={tela}",
+                         headers={"X-NB-Boot-Key": boot}, timeout=30).json()
+
+    antiga = Path(tempfile.mkdtemp(prefix="nb3-tela-antiga-"))
+    try:
+        subprocess.run(f"git -C {REPO} archive {REV_TELA_ANTIGA} client/telemetry/usr/share/maratona-lock/themes | tar -x -C {antiga}",
+                       shell=True, check=True)
+        novos = REPO / "client/telemetry/usr/share/maratona-lock/themes"
+        antigos = antiga / "client/telemetry/usr/share/maratona-lock/themes"
+
+        def tema(raiz, nome, info):
+            c.ff.abrir(f"file://{raiz}/{nome}/index.html?lang=pt&primary=1&info=" + urllib.parse.quote(json.dumps(info), safe=""))
+            time.sleep(0.8)
+
+        sem2, com2, sem1, com1 = lockinfo(9, 2), lockinfo(1, 2), lockinfo(9, 1), lockinfo(1, 1)
+        confere(sem2.get("machine", {}).get("code") == cod[9] and sem2["machine"]["bound"] is False, "o lockinfo tela=2 sem time traz o bloco machine")
+        for nome in TEMAS:
+            tema(novos, nome, sem2)
+            confere(c.ff.js("const b = document.querySelector('#nb3-maquina'); const i = b && b.querySelector('img');"
+                            "return Boolean(b && b.textContent.includes(arguments[0]) && i && i.src.startsWith('data:image/svg+xml;base64,') && i.naturalWidth > 0);",
+                            cod[9]), f"{nome}, tela nova sem time: QR e código")
+            tema(novos, nome, com2)
+            confere(c.ff.js("const k = document.querySelector('#nb3-canto'); return Boolean(k && k.textContent.includes(arguments[0])) && !document.querySelector('#nb3-maquina');", cod[1])
+                    and "Bits e Bytes" in (txt("#teamname") or ""), f"{nome}, tela nova com time: nome e código no canto")
+            tema(antigos, nome, sem1)
+            logo = c.ff.js("const l = document.querySelector('#logo img'); return l ? [l.src.slice(0, 26), l.naturalWidth] : null;")
+            confere((txt("#teamname") or "").strip() == cod[9] and (nome == "minimal" or (logo and logo[0] == "data:image/svg+xml;base64," and logo[1] > 0)),
+                    f"{nome}, tela antiga sem time: o código no nome" + ("" if nome == "minimal" else " e o QR no logo"))
+            tema(antigos, nome, com1)
+            confere("Bits e Bytes" in (txt("#teamname") or "") and f"máquina {cod[1]}" in (c.ff.js("return document.body.textContent;") or ""),
+                    f"{nome}, tela antiga com time: o código no rodapé")
+        api().put(f"/api/v1/site-images/{S}/config", json={"values": {"LOCK_MACHINE_CODE": "never"}})
+        nunca2, nunca1 = lockinfo(9, 2), lockinfo(9, 1)
+        confere("machine" not in nunca2 and nunca1["team"]["name"] == "" and not nunca1["organization"].get("logo_url"),
+                "Nunca: o lockinfo vem sem código e sem QR")
+        tema(novos, "classico", nunca2)
+        confere(not c.ff.js("return Boolean(document.querySelector('#nb3-maquina, #nb3-canto'));"), "Nunca: o tema não mostra o código")
+        api().put(f"/api/v1/site-images/{S}/config", json={"values": {"LOCK_MACHINE_CODE": "auto"}})
+    finally:
+        shutil.rmtree(antiga, ignore_errors=True)
+
+
+# --- a execução -------------------------------------------------------------------
+
+TELAS_COBERTAS = frozenset(t for r in ROTEIROS for t in r["telas"])
+
+
+def carregar_figuras():
+    """O servidor de mentira e os dados vêm da ferramenta de figuras: uma
+    fonte só para os dois."""
+    spec = importlib.util.spec_from_loader(
+        "nb3_manual_figuras", importlib.machinery.SourceFileLoader("nb3_manual_figuras", str(REPO / "tools" / "nb3-manual-figuras")))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main() -> int:
+    # Antes de tudo: a ferramenta de figuras, carregada por um Python de fora do
+    # .venv, faz `os.execv` de si mesma e TROCA este processo por ela, que roda
+    # sozinha na porta padrão dela (8890, a do nb3-dev).
+    venv = REPO / ".venv" / "bin" / "python3"
+    if venv.exists() and Path(sys.prefix).resolve() != (REPO / ".venv").resolve():
+        os.execv(str(venv), [str(venv), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--porta", type=int, default=8897, help="porta do servidor de mentira (a 8890 é a do nb3-dev)")
+    ap.add_argument("--marionette", type=int, default=3725, help="porta do Marionette do Firefox")
+    ap.add_argument("--so", help="só os roteiros com este texto no nome")
+    ap.add_argument("--listar", action="store_true", help="lista os roteiros e as telas que cobrem")
+    args = ap.parse_args()
+
+    escolhidos = [r for r in ROTEIROS if not args.so or args.so in r["nome"]]
+    if args.listar:
+        for r in ROTEIROS:
+            print(f"{r['nome']:34s} {', '.join(r['telas'])}  {(r['fn'].__doc__ or '').strip()}")
+        return 0
+    if not escolhidos:
+        print(f"nenhum roteiro com {args.so!r}", file=sys.stderr)
+        return 2
+    if not shutil.which("firefox"):
+        print("falta o firefox", file=sys.stderr)
+        return 2
+
+    sys.path.insert(0, str(REPO / "tools"))
+    sys.path.insert(0, str(REPO))
+    from marionette import Firefox
+
+    # o Servidor das figuras só confere se a porta responde: com outro servidor
+    # nela, os dados de mentira iriam para ele
+    import socket
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", args.porta)) == 0:
+            print(f"a porta {args.porta} já está em uso; escolha outra com --porta", file=sys.stderr)
+            return 2
+
+    c.figs = carregar_figuras()
+    dados = Path(tempfile.mkdtemp(prefix="nb3-cliques-"))
+    c.srv = c.figs.Servidor(args.porta, dados)
+    try:
+        c.cred = c.figs.semear(c.srv)
+        c.ff = Firefox(porta=args.marionette, largura=1280, altura=860, idioma="pt-BR", locale_so="pt_BR.UTF-8")
+        c.ff.abrir(f"{c.srv.url}/")
+        c.ff.js("localStorage.setItem('nb3-lang', 'pt');")
+        for r in escolhidos:
+            c.secao = r["nome"]
+            print(f"\n== {r['nome']}")
+            try:
+                r["fn"]()
+            except Exception as e:  # um passo quebrado não esconde os roteiros seguintes
+                traceback.print_exc(limit=2)
+                c.falhas.append(f"[{r['nome']}] parou: {e}")
+    finally:
+        if c.ff:
+            c.ff.fechar()
+        c.srv.parar()
+        shutil.rmtree(dados, ignore_errors=True)
+
+    print(f"\n{len(escolhidos)} roteiro(s), {len(c.falhas)} falha(s)")
+    for f in c.falhas:
+        print("  -", f)
+    return 1 if c.falhas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

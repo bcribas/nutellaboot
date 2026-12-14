@@ -11,7 +11,7 @@ Todos os comandos partem da raiz do repositório (`nutellaboot3/`).
 .venv/bin/python -m pytest
 ```
 
-São 1264 testes em cerca de 3 min. O que cada arquivo cobre:
+São cerca de 1620 testes em cerca de 4 min. O que cada arquivo cobre:
 
 | Arquivo | O que garante |
 |---|---|
@@ -53,6 +53,11 @@ São 1264 testes em cerca de 3 min. O que cada arquivo cobre:
 | `test_requests.py` | a fila de pedidos de quem não tem código: enviar, aprovar emitindo código, recusar |
 | `test_ratelimit.py` | o limite de taxa das rotas públicas, incluindo o respeito ao `X-Forwarded-For` |
 | `test_publish.py` | publicação de arquivos no servidor de arquivos externo, com repetição em caso de falha |
+| `test_codigo_maquina.py` | o código curto da máquina (tirado do MAC, mais longo só quando duas máquinas da sede colidem, O lido como 0 e I/L como 1), o QR da tela de bloqueio levando só `/m/<código>`, o campo "Código da máquina na tela de bloqueio" (Automático, Sempre, Nunca), o lockinfo nas duas formas (o bloco `machine` com `tela=2`, e o código no nome e o QR no logotipo para a tela antiga) e a versão do vínculo no `lockstate?versao=1` |
+| `test_qr_hotconfig.py` | o QR de ponta a ponta, no node, com as bibliotecas de verdade: o QR do servidor e o do botão Celular são lidos pelo jsQR, e o modo celular ignora o QR que leva a chave da sede |
+| `test_vendor.py` | as bibliotecas de terceiros de `web/vendor/` são as publicadas, byte a byte (sha256 e versão no README de lá) |
+| `test_lock_screen.py` | a tela de bloqueio com gjs de verdade e curl de mentira: monta a janela sempre, só guarda JSON válido no cache, e recarrega no lugar quando a versão do vínculo muda |
+| `test_teste_cliques.py` | toda tela de `web/` e todo tema da tela de bloqueio tem roteiro no `tools/nb3-teste-cliques` (as telas antigas numa lista que só diminui) |
 
 `tests/fixtures/` guarda arquivos tirados da camada base publicada (o script
 do firewall e o `/etc/hosts`), byte a byte: o remendo do firewall se confere
@@ -247,7 +252,15 @@ Momentos úteis para capturar:
 7. bloquear pelo painel acende o cadeado no cartão e a tela muda na VM em
    poucos segundos;
 8. matar o processo da tela na VM: ela volta em até 3 segundos;
-9. a senha de emergência destrava.
+9. a senha de emergência destrava;
+10. travada e sem time, a tela mostra o código da máquina e o QR (com lista de
+    times, ou com o campo em Sempre); vincular um time troca a tela para o
+    nome do time em segundos, sem destravar.
+
+Configuração nova do configureitor ou ação nova do hotconfig se confere assim,
+vista aplicada na VM, opção por opção: o procedimento, com a armadilha da VM
+que não alcança o servidor depois do boot, está em `docs/operations.md`,
+"Conferir uma configuração numa VM".
 
 ## 4. A tela de bloqueio
 
@@ -296,3 +309,26 @@ Marionette (`tools/marionette.py`, sem geckodriver) e grava WebP sem perda em
 com as marcas numeradas que o texto cita como (1), (2). O formato de data e hora
 vem do locale do processo do Firefox, então `pt_BR.UTF-8`, `en_US.UTF-8` e
 `es_ES.UTF-8` precisam existir no sistema (`locale -a`).
+
+## 6. O roteiro de cliques
+
+`tools/nb3-teste-cliques` clica de verdade nas telas e confere cada efeito na
+API. Sobe o mesmo servidor de mentira das figuras (porta 8897, dados num
+diretório temporário) e um Firefox sem tela pelo Marionette:
+
+```
+tools/nb3-teste-cliques                  # todos os roteiros, uns 3 min
+tools/nb3-teste-cliques --so vincular    # só os que têm "vincular" no nome
+tools/nb3-teste-cliques --listar         # os roteiros e as telas que cobrem
+```
+
+O clique é o do WebDriver (`ElementClick`, `ElementSendKeys`): ele falha quando
+outro elemento cobre o botão ou o botão não está visível, como acontece com a
+pessoa. O `.click()` por JavaScript não falha. A câmera do celular é um canvas
+com o QR desenhado; os temas da tela de bloqueio abrem por `file://` com o
+lockinfo do servidor, na versão do repositório e na da última camada em campo.
+Sai com 1 se algum passo falhar.
+
+Tela nova, aba nova, botão novo ou mudança visível de tela ganham passos no
+mesmo commit, e o roteiro roda antes do commit. `tests/test_teste_cliques.py`
+recusa tela de `web/` e tema da tela de bloqueio sem roteiro.

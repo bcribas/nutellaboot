@@ -23,6 +23,8 @@
   </nav>
   <span class="spacer"></span>
   <!-- o href sai do JS: leva o ?id=&tk= da tela atual -->
+  <!-- o QR do próprio link, para abrir o modo Vincular times no celular -->
+  <button type="button" id="celularbtn" class="small" data-i18n="celular_button"></button>
   <a id="goconfig" class="btn small" data-i18n="home_coord_open_config"></a>
   <button type="button" id="reportbtn" class="small" data-i18n="report_open"></button>
   <button type="button" id="soundbtn" class="small" data-i18n="sound_enable"></button>
@@ -42,7 +44,7 @@
     <option value="24">24 h</option>
   </select>
   <span class="spacer"></span>
-  <input type="text" id="search" data-i18n-placeholder="search">
+  <input type="text" id="search" data-i18n-placeholder="search_machines">
   <button type="button" id="selall" class="small" data-i18n="select_all"></button>
   <button type="button" id="selnone" class="small" data-i18n="select_none"></button>
 </div>
@@ -80,7 +82,7 @@
       <h2 data-i18n="roster_title"></h2>
       <p class="help muted" data-i18n="roster_help"></p>
       <div class="toolbar">
-        <input type="text" id="ros_search" data-i18n-placeholder="search">
+        <input type="text" id="ros_search" data-i18n-placeholder="search_teams">
         <select id="ros_filter" class="small">
           <option value="all" data-i18n="roster_filter_all"></option>
           <option value="nomachine" data-i18n="bind_teams_without_machine"></option>
@@ -124,6 +126,7 @@
     </div>
     <div>
       <h2 data-i18n="bind_overview"></h2>
+      <button type="button" id="bind_celular" class="small" data-i18n="celular_bind_button"></button>
       <h3 data-i18n="bind_machines_without_team"></h3>
       <div id="bind_noteam" class="muted"></div>
       <h3 data-i18n="bind_teams_without_machine"></h3>
@@ -132,6 +135,9 @@
   </div>
 </section>
 
+<!-- o modo Vincular times (vincular.js): feito para o celular, aberto pelo
+     QR do botão Celular (#vincular) -->
+<section id="pane_vincular" class="vincular hidden"></section>
 <section id="pane_sala" class="pane wide hidden">
   <h2 data-i18n="room_title"></h2>
   <p class="help muted" data-i18n="room_help"></p>

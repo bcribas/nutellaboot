@@ -978,6 +978,7 @@ detectado pelo navegador e pode ser trocado no canto superior direito.
 | Página inicial do navegador | endereço do juiz, MOJ ou BOCA (bloqueado) |
 | Permitir pendrives / VM / mexer na rede | permissões dos competidores (bloqueados) |
 | Tema da tela de bloqueio | clássico, animado ou minimalista |
+| Código da máquina na tela de bloqueio | Automático (o código e o QR só aparecem com lista de times), Sempre ou Nunca; veja "Vínculo pelo celular" |
 | Senha para destravar a tela | senha local de emergência |
 
 Campos marcados como **bloqueados** aparecem em cinza com a etiqueta "Definido
@@ -1249,13 +1250,18 @@ não há botão de recarregar):
 - **cadeado**: tela bloqueada
 - **contorno vermelho + 🔌**: dispositivo USB conectado nesta máquina
 
-O cartão mostra o time vinculado, o lugar, uso de memória, carga e estado do
-firewall. Clique duplo abre o detalhe, com seis abas: **Gráficos** (memória,
+O cartão mostra o código da máquina (quatro letras e números, o mesmo da tela
+de bloqueio), o time vinculado, o lugar, uso de memória, carga e estado do
+firewall. A busca acha pelo código, pelo time, pelo lugar e pelo MAC. Clique duplo abre o detalhe, com seis abas: **Gráficos** (memória,
 carga e editores no período), **Estado** (a telemetria completa), **Logs** (o
 journal que a máquina envia), **Time** (vincular, mover, desvincular, e o
 histórico: "trocou de time" aparece marcado), **Alertas** (o histórico da
 máquina, com "dispensar todos") e **Ordens** (cada comando que ela confirmou,
 com a saída, e os que caducaram).
+
+O botão **Celular**, na barra de cima, mostra o QR deste mesmo link, já no
+modo de vincular times (veja "Vínculo pelo celular"). O link leva a chave da
+sede: mostre o QR só à equipe. O diálogo fecha sozinho em 2 minutos.
 
 Filtros rápidos: todas, com dispositivo, bloqueadas, em alerta, sem time,
 offline. O seletor "vistas nas últimas N h" tira da grade quem não reporta há
@@ -1513,6 +1519,51 @@ A tela de bloqueio da máquina passa a mostrar o logotipo da instituição, o no
 do time e o lugar. Esses dados são cacheados em disco no
 momento do bloqueio: se a rede cair, a tela continua correta.
 
+### Vínculo pelo celular
+
+Cada máquina tem um **código** de quatro letras e números (`V26A`), tirado do
+MAC: é sempre o mesmo, em qualquer boot, e não é segredo. Duas máquinas da
+mesma sede com o mesmo começo ganham código mais longo, até 8. Quem digita
+pode confundir O com 0 e I ou L com 1: a busca aceita os dois.
+
+Com a máquina travada e sem time, a tela de bloqueio mostra o código e um QR.
+O QR leva só `<servidor>/m/<código>`, sem chave nenhuma: lido pela câmera
+comum de um celular, abre uma página que mostra o código e explica o que fazer.
+Com time, a tela mostra o time e o código pequeno no canto.
+
+O passo a passo da equipe:
+
+1. no computador, no hotconfig, clique em **Celular** e leia o QR com o
+   celular (ou copie o link e mande para a equipe por um canal privado);
+2. no celular abre o modo **Vincular times**: toque em **Ler o QR da
+   máquina** e aponte para a tela de bloqueio da máquina, ou digite o código;
+3. escolha o time (a lista começa pelos que estão sem máquina, e a busca acha
+   pelo nome, pela instituição e pelo lugar). O lugar vem da lista de times e
+   pode ser mudado;
+4. toque em **Vincular à `<código>`**. A tela da máquina troca para o nome
+   do time em segundos, sem destravar.
+
+Na máquina que já tem time, a mesma tela troca o time, tira o time ou lê a
+próxima. Um time que já está noutra máquina é movido depois de uma
+confirmação, e a outra máquina fica sem time. **Desfazer** desfaz o último
+vínculo. Sem lista de times, o celular pede o nome do time.
+
+Quando a tela mostra o código, campo "Código da máquina na tela de bloqueio" do
+configureitor:
+
+| Opção | A tela de bloqueio |
+|---|---|
+| Automático (padrão) | código e QR só se a sede tem lista de times (uma entrada que não veio de um vínculo) |
+| Sempre | código e QR mesmo sem lista: a equipe digita o nome do time no celular |
+| Nunca | nada de código nem QR: a máquina sem time mostra a tela genérica "Aguarde" |
+
+A tela da camada de telemetria 2026.12.2 em diante troca sozinha, em segundos,
+quando o vínculo muda. A tela das camadas anteriores (as máquinas que ainda não
+rebootaram depois da publicação) mostra o código no lugar do nome do time e o
+QR no lugar do logotipo, e com time põe "máquina `<código>`" ao lado do nome da
+sede; ela só busca os dados de novo na trava seguinte. O campo do
+configureitor também vale a partir da trava seguinte.
+
 ### Quando uma máquina some do painel
 
 Ela deixa de reportar. Confira, nessa ordem: a máquina está ligada? tem rede?
@@ -1533,6 +1584,8 @@ placa de rede, aparece como máquina nova e o vínculo precisa ser refeito.
 - [ ] Wallpaper enviado
 - [ ] Senha de emergência da tela de bloqueio definida e anotada
 - [ ] Roster carregado, logotipos enviados
+- [ ] Código da máquina na tela de bloqueio: Automático, salvo decisão da sede
+      (Sempre para a sala sem lista de times, Nunca para não mostrar)
 - [ ] Uma máquina designada como semeadora (`Semear a imagem`), ligada cedo
 
 ### Manhã
@@ -1541,7 +1594,9 @@ placa de rede, aparece como máquina nova e o vínculo precisa ser refeito.
 - [ ] Bootar as demais (a primeira leva minutos; as outras puxam da semeadora)
 - [ ] **Recolher os pendrives assim que a mensagem aparecer** (veja abaixo)
 - [ ] Conferir no painel: todas as máquinas online?
-- [ ] Vincular os times aos lugares
+- [ ] Vincular os times às máquinas, pelo celular, lendo o QR da tela de
+      bloqueio de cada uma (veja "Vínculo pelo celular"); a visão **Times**
+      diz quem ainda está sem máquina
 - [ ] Testar bloquear e desbloquear **uma** máquina antes de fazer na sala toda
 
 #### Quando tirar o pendrive
@@ -1870,7 +1925,7 @@ install -d -o nutellaboot -g nutellaboot -m 0750 /var/lib/nutellaboot3
 
 git clone https://github.com/bcribas/nutellaboot.git /opt/nutellaboot3
 python3 -m venv /opt/nutellaboot3/.venv
-/opt/nutellaboot3/.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py
+/opt/nutellaboot3/.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py segno
 
 install -m 0644 /opt/nutellaboot3/systemd/nutellaboot3.service /etc/systemd/system/
 install -m 0644 /opt/nutellaboot3/deploy/sysctl-nutellaboot3.conf /etc/sysctl.d/60-nutellaboot3.conf
@@ -1981,7 +2036,7 @@ cd /opt/nutellaboot3
 git pull
 
 # só se o pyproject.toml ganhou dependência (a lista é a de `dependencies`)
-.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py
+.venv/bin/pip install fastapi "uvicorn[standard]" python-multipart httpx pillow resvg-py segno
 
 # só se o que mudou estiver em deploy/ ou systemd/
 install -m 0644 deploy/nginx-nutellaboot3.conf /etc/nginx/sites-available/nutellaboot3
@@ -2059,3 +2114,57 @@ Ela só lê. Entenda toda linha que não é do `kernel:` e aparece em mais de um
 sede antes de seguir. Com os dados de dezembro de 2026, as primeiras linhas
 eram as duas falhas que aquele deploy levou: a negação do PAM (135 máquinas)
 e o `whoopsie.path` (138).
+
+### Conferir uma configuração numa VM
+
+Campo novo ou mudado do configureitor, e ação nova ou mudada do hotconfig, só
+estão prontos depois de vistos aplicados numa VM: o efeito na máquina, e não o
+valor gravado no servidor. Cada opção do campo conta (no código da máquina na
+tela de bloqueio, foram três: Automático, Sempre e Nunca).
+
+1. **Servidor de teste.** `tools/nb3-dev` com `NB3_DATA_ROOT` nos dados de
+   teste e um nginx com TLS na frente (o caminho de boot sempre confere o
+   certificado). Mudou algo em `client/telemetry/`? Registre a camada só nos
+   dados de teste, sem `--publish`:
+
+   ```bash
+   NB3_DATA_ROOT=<dados de teste> NB3_ADMIN_KEY=<chave de admin do teste> \
+       tools/nb3-camada-telemetria --model <modelo> --server http://127.0.0.1:8890
+   ```
+
+2. **O pendrive (ou o initrd do rig) aponta para o servidor de teste.** No
+   QEMU com rede `user`, o host é `10.0.2.2`: ponha
+   `NB_HOSTS="<nome do servidor> 10.0.2.2"` no `nutellaboot.conf`.
+
+3. **A VM precisa alcançar o servidor depois do boot.** O `NB_HOSTS` só vale
+   dentro do initrd. Sem o passo abaixo, a telemetria, o `lockstate` e os
+   comandos ficam mudos, sem erro nenhum na tela, e a máquina parece "sem
+   comando". Na sede de teste:
+   - `FIREWALL_ALLOWLIST` com `<nome do servidor> 10.0.2.2`. O firewall da
+     base grava os nomes do allowlist no `/etc/hosts`. O campo tem cadeado:
+     grave com a chave de admin do teste;
+   - com certificado de uma CA de teste, uma camada extra na sede com
+     `/etc/ssl/certs/ca-certificates.crt` (o pacote do sistema mais a CA de
+     teste), montada com `mksquashfs <raiz> <arquivo> -all-root` e
+     registrada em `POST /api/v1/site-images/<sede>/layers`. Com o nome
+     público e um certificado de verdade, basta o allowlist.
+
+   Confira no log do servidor que chegam `machines/<mac>/status` e
+   `lockstate` antes de seguir.
+
+4. **Mude a configuração e confira o efeito na máquina.** São dois elos, e
+   cada um tem a sua prova: o `tools/nb3-teste-cliques` prova que a tela
+   grava o valor certo no servidor; a VM prova que o valor gravado muda a
+   máquina. Na VM, grave o valor pela tela ou pela mesma rota da API que a
+   tela usa, com a credencial da sede, e reboote, trave de novo ou mande o
+   comando, conforme o momento em que a configuração vale. O efeito se vê na
+   tela da VM (o `tools/nb3-qemu-shot` tira a foto de um boot; para olhar a
+   VM no ar, um QEMU com `-display none` e o `screendump` do monitor a cada
+   poucos segundos), no journal que a máquina manda
+   (`machines/<mac>/journal.log` nos dados de teste) ou no console de texto.
+   A tela de bloqueio tem duas versões em campo (a da camada nova e a das
+   máquinas que não rebootaram): confira as duas, com a camada nova
+   registrada e sem ela.
+
+5. **Restaure os dados de teste** (o modelo, a configuração e as camadas da
+   sede) e apague as camadas de teste de `blobs/`.

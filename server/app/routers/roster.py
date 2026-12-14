@@ -11,6 +11,7 @@ autenticação nenhuma, que interpolava parâmetros do usuário direto em `rm` e
 
 from __future__ import annotations
 
+import logging
 import time
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -25,6 +26,11 @@ from ..services import machines as m
 from ..services import store
 from ..services import eventos
 from ..services import disco, logo_cartao
+from ..services import codigo_maquina
+from ..services import config as cfg
+from ..settings import settings
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -325,7 +331,64 @@ def _logo_url(image: str, org_id: str) -> str:
     return logo_cartao.data_uri(image, org_id)
 
 
-def lockinfo(image: str, mac: str) -> dict:
+def versao_do_vinculo(binding: dict | None) -> int:
+    """O que a tela nova compara no `lockstate` para saber que o vínculo mudou.
+
+    Só o `binding.json` da própria máquina: o `lockstate` é consultado a cada
+    4 s por toda máquina travada, no worker único, e não pode ler roster nem
+    listar a sede."""
+    return int((binding or {}).get("bound_at") or 0)
+
+
+# a dica da máquina sem time vai no lugar do nome da organização da tela de
+# campo; vale para os três temas (o minimalista não tem QR, e o tema é o do
+# boot, não o do formulário de agora)
+DICA_SEM_TIME = {
+    "pt": "Máquina sem time. A equipe vincula pelo hotconfig com este código.",
+    "en": "Machine without a team. The staff links it in hotconfig with this code.",
+    "es": "Máquina sin equipo. El equipo de la sede la vincula en hotconfig con este código.",
+}
+ROTULO_MAQUINA = {"pt": "máquina", "en": "machine", "es": "máquina"}
+
+
+def _mostra_codigo(image: str) -> tuple[bool, str]:
+    """Se a tela desta sede mostra o código da máquina, e o idioma das telas.
+
+    `auto` conta só o time cadastrado (à mão, importado ou enviado pelo juiz):
+    a entrada que o próprio login criou (`source: binding`) não quer dizer que
+    alguém vá vincular máquina pelo celular."""
+    valores = cfg.effective_values(image)
+    modo = valores.get("LOCK_MACHINE_CODE") or "auto"
+    lang = valores.get("LANGUAGE") or "pt"
+    if modo == "never":
+        return False, lang
+    if modo == "always":
+        return True, lang
+    return any(e.get("source") != "binding" for e in _roster(image)), lang
+
+
+def _maquina(image: str, mac: str, vinculada: bool) -> dict | None:
+    mostra, lang = _mostra_codigo(image)
+    if not mostra:
+        return None
+    codigo = codigo_maquina.da_maquina(image, mac)
+    endereco = codigo_maquina.url(settings.base_url, codigo)
+    return {
+        "code": codigo,
+        "url": endereco,
+        "qr": codigo_maquina.qr_data_uri(endereco),
+        "bound": vinculada,
+        "lang": lang,
+    }
+
+
+def lockinfo(image: str, mac: str, tela: int = 1) -> dict:
+    """O que a tela de bloqueio mostra.
+
+    `tela` 2 é a tela que conhece o bloco `machine` (camada de telemetria de
+    dezembro de 2026 em diante). A de campo (1) só sabe pôr o `logo_url` num
+    `<img>` e os nomes em texto: para ela o código vai no lugar do nome do
+    time, o QR no lugar do logo e, com time, o código no rodapé."""
     info = store.get_site_image(image) or {}
     binding = fsdb.read_json(m.machine_dir(image, mac) / "binding.json") or {}
     entry = {}
@@ -336,7 +399,7 @@ def lockinfo(image: str, mac: str) -> dict:
     org = entry.get("organization") or {}
     org_id = str(org.get("id", ""))
     logo_url = _logo_url(image, org_id)
-    return {
+    dados = {
         "site": info.get("fullname", image),
         "image": image,
         "mac": mac,
@@ -349,7 +412,29 @@ def lockinfo(image: str, mac: str) -> dict:
         "country": entry.get("country", ""),
         # a tela avisa o time e o fiscal; o destrave da sala pula a máquina
         "warning": "low_disk" if disco.home_baixa(image, mac) else "",
+        "version": versao_do_vinculo(binding),
     }
+    # o código é enfeite: nada dele pode tirar a tela de hoje do ar
+    try:
+        maquina = _maquina(image, mac, bool(binding.get("user_id") or binding.get("name")))
+    except Exception:
+        log.exception("lockinfo: falha ao montar o código da máquina %s em %s", mac, image)
+        return dados
+    if maquina is None:
+        return dados
+    if tela >= 2:
+        return {**dados, "machine": maquina}
+    if maquina["bound"]:
+        rotulo = ROTULO_MAQUINA.get(maquina["lang"], ROTULO_MAQUINA["pt"])
+        dados["site"] = f"{dados['site']} · {rotulo} {maquina['code']}"
+    else:
+        dados["team"] = {"name": maquina["code"], "display_name": ""}
+        dados["organization"] = {
+            "id": "",
+            "name": DICA_SEM_TIME.get(maquina["lang"], DICA_SEM_TIME["pt"]),
+            "logo_url": maquina["qr"],
+        }
+    return dados
 
 
 def logo_response(image: str, org_id: str) -> FileResponse:

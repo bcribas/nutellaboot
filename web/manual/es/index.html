@@ -29,6 +29,7 @@
         <li><a href="#precontest">Preparar la prueba</a></li>
         <li><a href="#detalhe-maquina">Detalle de una máquina</a></li>
         <li><a href="#times">Equipos y logotipos</a></li>
+        <li><a href="#vincular">Vincular equipos desde el celular</a></li>
         <li><a href="#sala">La sala en un gráfico</a></li>
         <li><a href="#alertas">Alertas</a></li>
       </ol>
@@ -137,6 +138,7 @@
   <tr><td>Permitir memorias USB, máquina virtual, cambios de red</td><td>Lo que el equipo puede hacer en la máquina.</td></tr>
   <tr><td>Monitores permitidos</td><td>Más monitores que este número generan una alerta.</td></tr>
   <tr><td>Tema de la pantalla de bloqueo</td><td>La apariencia de la pantalla que cubre la máquina bloqueada. Vea <a href="#tela-de-bloqueio">los temas</a>.</td></tr>
+  <tr><td>Código de la máquina en la pantalla de bloqueo</td><td>Muestra el código y el QR que el equipo de la sede lee para vincular el equipo. Vale la próxima vez que la pantalla se bloquee, sin reiniciar. Vea <a href="#vincular">Vincular equipos desde el celular</a>.</td></tr>
   <tr><td>Sembrar la imagen (P2P), Límite de sembradores</td><td>Las máquinas que acaban de descargar el sistema lo sirven a las otras. Vea <a href="#semeadores">Sembradores</a>.</td></tr>
   <tr><td>Contraseña para desbloquear la pantalla, Contraseña de root en las máquinas</td><td>La contraseña de emergencia de la pantalla de bloqueo y la contraseña de <code>root</code>. Vea <a href="#senhas">Contraseñas</a>.</td></tr>
 </table>
@@ -212,11 +214,12 @@
   <li>El número de máquinas en línea y el total. El punto verde indica que la pantalla recibe los cambios en vivo.</li>
   <li>Las vistas (1): <strong>Máquinas</strong>, <a href="#times">Equipos</a>, <a href="#sala">Sala</a> y <a href="#alertas">Alertas</a>.</li>
   <li><strong>Informe</strong> abre un informe del período en otra pestaña.</li>
+  <li><strong>Celular</strong> muestra un QR que abre el modo <a href="#vincular">Vincular equipos</a> en el celular.</li>
   <li><strong>Activar sonido</strong> reproduce un aviso cuando llega una alerta nueva. Actívelo en la computadora de la coordinación durante la prueba.</li>
 </ul>
 <p>La franja roja (2) muestra las alertas abiertas de todas las máquinas. <strong>Descartar</strong> cierra una alerta después de que alguien revisó la máquina.</p>
 <h3>Las tarjetas</h3>
-<p>Cada tarjeta es una máquina: el lugar y el equipo, la MAC, la memoria, la carga, el cortafuegos y el espacio en la home. El color del borde izquierdo indica el estado:</p>
+<p>Cada tarjeta es una máquina: el lugar y el equipo, el código de la máquina (el mismo de la pantalla de bloqueo), la MAC, la memoria, la carga, el cortafuegos y el espacio en la home. El color del borde izquierdo indica el estado:</p>
 <table>
   <tr><th>Color</th><th>Estado</th></tr>
   <tr><td>Verde</td><td>En línea, sin problemas.</td></tr>
@@ -227,7 +230,7 @@
 <p>El candado 🔒 indica que la pantalla de la máquina está bloqueada (6). El ícono 🔌 y el contorno rojo indican que hay una alerta abierta, por ejemplo una memoria USB conectada. La home en rojo (5) indica que el espacio libre está por debajo del mínimo para la prueba.</p>
 <h3>Elegir máquinas y enviar comandos</h3>
 <ol>
-  <li>Use los filtros (3) para ver solo una parte de la sala: <strong>Encendidas</strong>, <strong>Todas</strong>, <strong>Con dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>En alerta</strong>, <strong>Sin equipo</strong> o <strong>Desconectadas</strong>. La búsqueda encuentra máquinas por la MAC, por el equipo o por el lugar.</li>
+  <li>Use los filtros (3) para ver solo una parte de la sala: <strong>Encendidas</strong>, <strong>Todas</strong>, <strong>Con dispositivo</strong>, <strong>Bloqueadas</strong>, <strong>En alerta</strong>, <strong>Sin equipo</strong> o <strong>Desconectadas</strong>. La búsqueda encuentra máquinas por la MAC, por el equipo, por el lugar o por el código de la máquina.</li>
   <li>Haga clic en una tarjeta para seleccionarla, o haga clic en <strong>Seleccionar todas</strong> para seleccionar lo que muestra el filtro.</li>
   <li>Haga clic en el comando (4). La pantalla pide confirmación.</li>
 </ol>
@@ -304,8 +307,42 @@
   <li>Busque el equipo, elíjalo en la lista y, si quiere, indique el lugar.</li>
   <li>Haga clic en <strong>Vincular equipo</strong>. Si el equipo ya está en otra máquina, la pantalla pregunta si debe moverlo.</li>
 </ol>
+<p>Para vincular recorriendo la sala, haga clic en <strong>Vincular desde el celular</strong>. Vea <a href="#vincular">Vincular equipos desde el celular</a>.</p>
 <h3>Logotipos</h3>
 <p>En <strong>Logotipos de las instituciones</strong>, elija un SVG o PNG (hasta 2 MB) para cada institución. El logotipo aparece en la pantalla de bloqueo de los equipos de esa institución.</p>
+</section>
+
+<section id="vincular">
+<h2>Vincular equipos desde el celular</h2>
+<p>Cuando la sede tiene la lista de equipos, la pantalla de bloqueo de la máquina sin equipo muestra un código corto (por ejemplo <code>V26A</code>) y un QR. El equipo de la sede recorre la sala con el celular, lee el QR y elige el equipo. El código no cambia: es siempre el mismo para la misma computadora.</p>
+<figure><img src="../fig/es/tela-codigo.webp" alt="La pantalla de bloqueo de una máquina sin equipo, con el QR y el código V26A"><figcaption>La pantalla de bloqueo de una máquina sin equipo.</figcaption></figure>
+<h3>Abrir el modo en el celular</h3>
+<ol>
+  <li>En la computadora, abra la pantalla de gestión y haga clic en <strong>Celular</strong>.</li>
+  <li>Apunte la cámara del celular al QR que aparece. El celular abre el hotconfig de la sede en el modo <strong>Vincular equipos</strong>.</li>
+</ol>
+<figure><img src="../fig/es/celular.webp" alt="El diálogo Abrir en el celular, con el QR del enlace de la sede"><figcaption>El QR del enlace de la sede.</figcaption></figure>
+<p class="nota">Este QR lleva la clave de la sede, como el enlace de gestión. Muéstrelo solo al equipo de la sede y no lo deje en el proyector. Se cierra solo en 2 minutos.</p>
+<h3>Vincular una máquina</h3>
+<figure><img src="../fig/es/vincular.webp" alt="El modo Vincular equipos en el celular"><figcaption>El botón para leer el QR (1) y el campo para escribir el código (2).</figcaption></figure>
+<ol>
+  <li>Toque <strong>Leer el QR de la máquina</strong> (1) y apunte al QR en la pantalla de la máquina. Si la cámara no funciona, escriba el código (2).</li>
+  <li>Elija el equipo. Los equipos sin máquina aparecen primero. El lugar viene de la lista de equipos. Si quiere, cambie el lugar.</li>
+  <li>Toque <strong>Vincular a la V26A</strong>. Si el equipo ya está en otra máquina, el celular pregunta si debe moverlo.</li>
+</ol>
+<figure><img src="../fig/es/vincular-time.webp" alt="La elección del equipo para la máquina V26A"><figcaption>La elección del equipo para la máquina V26A.</figcaption></figure>
+<p>La máquina con la capa de telemetría nueva cambia el QR por el nombre del equipo en pocos segundos. En las otras, el nombre aparece la próxima vez que la pantalla se bloquee.</p>
+<p>En <strong>Últimos vínculos</strong>, <strong>Deshacer</strong> revierte lo que usted hizo en este celular. Leer el QR de una máquina que ya tiene equipo muestra el equipo y el historial, con <strong>Cambiar el equipo</strong> y <strong>Quitar el equipo de esta máquina</strong>.</p>
+<h3>Cuándo aparece el código</h3>
+<p>El campo <strong>Código de la máquina en la pantalla de bloqueo</strong> del <a href="#configureitor">configureitor</a> elige:</p>
+<table>
+  <tr><th>Opción</th><th>Qué muestra la pantalla</th></tr>
+  <tr><td>Automático</td><td>El código y el QR solo cuando la sede tiene equipos registrados (a mano, importados o enviados por el juez). Los equipos que el login del juez crea solo no cuentan.</td></tr>
+  <tr><td>Siempre</td><td>El código y el QR también sin lista de equipos. El celular pide el nombre del equipo.</td></tr>
+  <tr><td>Nunca</td><td>La pantalla de una máquina cualquiera, sin código ni QR. Úselo cuando la sede no asocia equipos a máquinas.</td></tr>
+</table>
+<p>El código también aparece en las tarjetas de la pantalla de gestión y en la vista <a href="#times">Equipos</a>, y la búsqueda encuentra la máquina por él. En la máquina con equipo, el código queda pequeño, al pie o en una esquina de la pantalla.</p>
+<p class="nota">El QR de la pantalla lleva solo la dirección <code>/m/</code> y el código, sin clave. Leído con la cámara común del celular, abre una página que explica qué hacer. Solo, el código no da acceso a nada.</p>
 </section>
 
 <section id="sala">
@@ -540,6 +577,7 @@
 <h2>Temas de la pantalla de bloqueo</h2>
 <p>La pantalla de bloqueo cubre la máquina bloqueada y muestra la sede, el lugar, el equipo y el logotipo. La página <code>/lock/</code> muestra una vista previa de cada tema. El tema se elige en el campo <strong>Tema de la pantalla de bloqueo</strong> del <a href="#configureitor">configureitor</a>.</p>
 <figure><img src="../fig/es/tela-de-bloqueio.webp" alt="La vista previa de los temas de la pantalla de bloqueo"><figcaption>Los temas disponibles.</figcaption></figure>
+<p>En la sede con la lista de equipos, la máquina sin equipo muestra un código y un QR para que el equipo de la sede vincule el equipo. Vea <a href="#vincular">Vincular equipos desde el celular</a>.</p>
 <p>Sin red, el personal de la sala desbloquea una máquina con la <a href="#senha-da-tela">contraseña para desbloquear la pantalla</a>.</p>
 </section>
 

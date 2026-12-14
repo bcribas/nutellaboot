@@ -110,7 +110,11 @@ TIMES = [
     ("t06", "Busca Binária", "fte", "Faculdade de Tecnologia Exemplo", "A06"),
     ("t07", "Overflow", "ucx", "Universidade Católica Exemplo", "A07"),
     ("t08", "Hello World", "ucx", "Universidade Católica Exemplo", "A08"),
+    # sem máquina: as máquinas 9 e 10 ficam sem time (a figura "vincular")
+    ("t09", "Laço Infinito", "uex", "Universidade Exemplo", "A09"),
+    ("t10", "Pilha Cheia", "ifx", "Instituto Federal Exemplo", "A10"),
 ]
+COM_MAQUINA = 8
 CORES = {"uex": "#1f6feb", "ifx": "#2da44e", "fte": "#bf8700", "ucx": "#a371f7"}
 
 
@@ -263,7 +267,7 @@ def semear(srv: Servidor) -> dict:
         m = mac(n)
         historico(srv.dados, SEDE, m, n)
         ok(maquina.post(f"/api/v1/site-images/{SEDE}/machines/{m}/status", json=status(n, **kw)))
-    for n, (u, *_rest) in enumerate(TIMES, start=1):
+    for n, (u, *_rest) in enumerate(TIMES[:COM_MAQUINA], start=1):
         m = mac(n)
         ok(adm.put(f"/api/v1/site-images/{SEDE}/machines/{m}/binding", json={"user_id": u}))
     for n in (9, 10):
@@ -311,6 +315,29 @@ def semear(srv: Servidor) -> dict:
 FIGURAS: list[dict] = []
 
 
+def _info_sem_time() -> str:
+    """O lockinfo da máquina 9 sem time, com o bloco `machine`, codificado para
+    a query do tema. O QR é o do servidor (services/codigo_maquina)."""
+    import urllib.parse
+
+    sys.path.insert(0, str(REPO))
+    from server.app.services import codigo_maquina as cm
+
+    codigo = cm.bruto(mac(9))
+    endereco = cm.url("https://nutellaboot.exemplo", codigo)
+    info = {
+        "site": "Sede Exemplo", "image": SEDE, "mac": mac(9), "seat": "",
+        "team": {"name": "", "display_name": ""},
+        "organization": {"id": "", "name": "", "logo_url": ""},
+        "country": "", "warning": "", "version": 0,
+        "machine": {"code": codigo, "url": endereco, "qr": cm.qr_data_uri(endereco), "bound": False, "lang": "pt"},
+    }
+    return urllib.parse.quote(json.dumps(info), safe="")
+
+
+INFO_SEM_TIME = _info_sem_time()
+
+
 def figura(nome, quem, url, esperar, recorte=None, antes=None, marcas=(), largura=1280, altura=860):
     FIGURAS.append(dict(nome=nome, quem=quem, url=url, esperar=esperar, recorte=recorte, antes=antes,
                         marcas=list(marcas), largura=largura, altura=altura))
@@ -352,6 +379,26 @@ figura("detalhe-maquina", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#gri
        antes=DUPLO % "52-54-00-00-00-06" + "await new Promise((r) => setTimeout(r, 1500));",
        recorte=".detail > div")
 figura("times", "anon", "/hotconfig/?id={sede}&tk={token_sede}#times", "#ros_table table")
+# o modo Vincular times, no tamanho de um celular
+figura("vincular", "anon", "/hotconfig/?id={sede}&tk={token_sede}#vincular", ".vc-progresso",
+       marcas=[(".vc-grande", 1), ("#vc_codigo", 2)], largura=390, altura=844)
+figura("vincular-time", "anon", "/hotconfig/?id={sede}&tk={token_sede}#vincular", ".vc-progresso",
+       antes="document.querySelector('#vc_codigo').value = 'V26A';"
+             "document.querySelector('.vc-digitar button').click();"
+             "await new Promise((r) => setTimeout(r, 600));"
+             "document.querySelector('.vc-time').click();",
+       largura=390, altura=844)
+figura("celular", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
+       antes="document.querySelector('#celularbtn').click(); await new Promise((r) => setTimeout(r, 400));"
+             # o QR da figura leva um link de exemplo, nunca o token do servidor de mentira
+             "const { desenharQr } = await import('/hotconfig/qr.js');"
+             "document.querySelector('.celular-moldura').replaceChildren("
+             "desenharQr('https://nutellaboot.exemplo/hotconfig/?id=26xxexemplo&tk=nb3i_exemplo#vincular', 240));",
+       recorte="dialog.dlg")
+# a tela de bloqueio da máquina sem time, pela tela nova (o tema servido em
+# /lock/themes/, com o lockinfo que o servidor monta para `tela=2`)
+figura("tela-codigo", "anon", "/lock/themes/classico/index.html?lang={idioma}&info=" + INFO_SEM_TIME,
+       "#nb3-maquina", largura=1280, altura=720)
 figura("sala", "anon", "/hotconfig/?id={sede}&tk={token_sede}#sala", "#pane_sala",
        antes="await new Promise((r) => setTimeout(r, 1500));")
 figura("alertas", "anon", "/hotconfig/?id={sede}&tk={token_sede}#alertas", "#al_hist table")
@@ -444,7 +491,7 @@ def fotografar(srv: Servidor, cred: dict, idiomas, filtro: str | None) -> None:
                     entrar(ff, srv.url, {"admin": cred["admin"], "sub": cred["convite"]}.get(quem))
                 quem_atual = quem
                 ff.comando("WebDriver:SetWindowRect", {"width": f["largura"], "height": f["altura"]})
-                url = f["url"].format(**cred, sede=SEDE, lab=LAB, lab_livre=LAB_LIVRE, modelo=MODELO)
+                url = f["url"].format(**cred, sede=SEDE, lab=LAB, lab_livre=LAB_LIVRE, modelo=MODELO, idioma=idioma)
                 ff.abrir("about:blank")  # cada figura parte de uma página nova
                 ff.abrir(f"{srv.url}{url}")
                 ff.esperar(f["esperar"])

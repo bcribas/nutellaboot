@@ -26,6 +26,7 @@ TELAS = {
     "criar/index.html": "criar/app.js",
     "dashboard/index.html": "dashboard/app.js",
     "lock/index.html": "lock/index.html",
+    "m/index.html": "m/index.html",
 }
 
 

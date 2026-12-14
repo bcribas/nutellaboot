@@ -156,3 +156,97 @@ def test_a_janela_nasce_mesmo_sem_lockinfo():
     assert "if (montada) return;" in ativa
     assert "monta({});" in ativa[ativa.index("GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, MONTA_EM"):]
     assert "loadLockInfo(monta)" in ativa
+
+
+# --- o código da máquina: a tela recarrega quando o vínculo muda ---------------
+#
+# A tela de dezembro de 2026 pede o lockinfo com `tela=2` (o bloco `machine`,
+# com o código e o QR) e o lockstate com `versao=1` ("locked <n>"). Quando a
+# versão muda, busca o lockinfo de novo e recarrega o tema NO LUGAR. Com o
+# servidor antigo nada disso aparece, e ela se comporta como a de antes.
+
+
+def _funcoes(tmp_path, corpo: str, resposta: str | None = None, cache: str | None = None) -> str:
+    binarios = tmp_path / "bin"
+    binarios.mkdir(exist_ok=True)
+    saida = tmp_path / "resposta"
+    if resposta is not None:
+        saida.write_text(resposta)
+    pedidos = tmp_path / "pedidos"
+    curl = binarios / "curl"
+    curl.write_text(f'#!/bin/sh\nfor a; do :; done\necho "$a" >> "{pedidos}"\n[ -f "{saida}" ] && cat "{saida}"\nexit 0\n')
+    curl.chmod(0o755)
+    runtime = tmp_path / "run"
+    runtime.mkdir(mode=0o700, exist_ok=True)
+    if cache is not None:
+        (runtime / "nb3-lockinfo.json").write_text(cache)
+    js = TELA.read_text(encoding="utf-8")
+    fatia = js[: js.index("const app = new Gtk.Application")]
+    roteiro = tmp_path / "f.js"
+    roteiro.write_text(fatia + "\n" + textwrap.dedent(corpo))
+    env = {"PATH": f"{binarios}:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(runtime), "HOME": str(tmp_path)}
+    args = ["--server", "http://servidor", "--image", "img", "--mac", "52-54-00-12-34-56"]
+    r = subprocess.run(["gjs", str(roteiro), *args], capture_output=True, text=True, timeout=30, env=env)
+    return r.stdout + r.stderr + (pedidos.read_text() if pedidos.exists() else "")
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_versao_do_lockstate_e_quando_recarregar(tmp_path):
+    saida = _funcoes(tmp_path, """
+        print("V " + JSON.stringify([
+            versaoDoLockstate("locked 1734190000\\n"), versaoDoLockstate("locked\\n"),
+            versaoDoLockstate("unlocked\\n"), versaoDoLockstate(null), versaoDoLockstate("locked abc"),
+        ]));
+        print("R " + JSON.stringify([
+            precisaRecarregar({version: 5}, 5), precisaRecarregar({version: 5}, 7),
+            precisaRecarregar({version: 0}, null), precisaRecarregar({}, 3), precisaRecarregar({}, null),
+        ]));
+    """)
+    assert "V [1734190000,null,null,null,null]" in saida, saida
+    # servidor antigo (null) nunca recarrega; a tela que nasceu vazia, sim
+    assert "R [false,true,false,true,false]" in saida, saida
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_lockinfo_pede_a_tela_nova(tmp_path):
+    saida = _funcoes(tmp_path, """
+        const loop = new GLib.MainLoop(null, false);
+        loadLockInfo(() => loop.quit());
+        loop.run();
+    """, resposta=BOM)
+    assert "http://servidor/boot/v3/img/lockinfo/52-54-00-12-34-56?tela=2" in saida, saida
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_recarga_cortada_nao_troca_a_tela_nem_o_cache(tmp_path):
+    saida = _funcoes(tmp_path, """
+        const loop = new GLib.MainLoop(null, false);
+        refreshLockInfo((novo) => { print("NOVO " + JSON.stringify(novo)); loop.quit(); });
+        loop.run();
+    """, resposta=BOM[:30], cache=BOM)
+    assert "NOVO null" in saida, saida
+    assert (tmp_path / "run" / "nb3-lockinfo.json").read_text() == BOM
+
+
+@pytest.mark.skipif(shutil.which("gjs") is None, reason="sem gjs")
+def test_recarga_boa_vai_para_o_cache(tmp_path):
+    novo = '{"team": {"name": "Novo"}, "version": 9}'
+    saida = _funcoes(tmp_path, """
+        const loop = new GLib.MainLoop(null, false);
+        refreshLockInfo((novo) => { print("NOVO " + JSON.stringify(novo)); loop.quit(); });
+        loop.run();
+    """, resposta=novo, cache=BOM)
+    assert 'NOVO {"team":{"name":"Novo"},"version":9}' in saida, saida
+    assert (tmp_path / "run" / "nb3-lockinfo.json").read_text() == novo
+
+
+def test_recarrega_no_lugar_sem_janela_nova():
+    """A recarga troca o endereço das WebViews que já existem: recriar as
+    janelas abriria uma fresta com a área de trabalho."""
+    js = TELA.read_text(encoding="utf-8")
+    consulta = js[js.index("const recarrega = () =>"): js.index("} catch (e) {\n        // sem o quit")]
+    assert "lockstate?versao=1" in consulta
+    assert "view.load_uri(themeUrl(atual, i))" in consulta
+    assert "ApplicationWindow" not in consulta
+    # o "unlocked" continua fechando a tela antes de qualquer outra coisa
+    assert consulta.index('text.trim() === "unlocked"') < consulta.index("precisaRecarregar(")

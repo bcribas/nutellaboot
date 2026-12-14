@@ -129,6 +129,11 @@ class Machine(Aberto):
     boot_seen_at: float | None = None
     editors_reset_at: float | None = None
     pending: int | None = Field(None, description="ordens na fila")
+    code: str | None = Field(
+        None,
+        description="código curto da máquina, o da tela de bloqueio (4 símbolos de Crockford "
+        "tirados do MAC; 5 ou mais se duas máquinas da sede colidem). Apelido, não credencial",
+    )
     binding: Binding | None = None
     lock: Lock | None = None
     alerts: list[Alert] | None = None

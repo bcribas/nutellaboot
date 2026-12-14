@@ -169,7 +169,11 @@ def test_binding_and_lockinfo(client, img, hi, hm):
     assert client.get("/api/v1/site-images/testes3/bindings", headers=hi).json()["bindings"][0]["mac"] == MAC
 
     assert client.delete(f"/api/v1/site-images/testes3/machines/{MAC}/binding", headers=hi).status_code == 204
-    assert client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()["team"]["name"] == ""
+    # sem time, numa sede com roster, a tela mostra o código da máquina no
+    # lugar do nome (tests/test_codigo_maquina.py); o time não fica
+    sem_time = client.get(f"/boot/v3/testes3/lockinfo/{MAC}").json()
+    assert sem_time["team"]["name"] == "FWH8"
+    assert sem_time["country"] == "" and sem_time["seat"] == ""
 
 
 def test_logo_grande_vai_reduzido(client, img, hi, hm):

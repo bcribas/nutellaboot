@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NutellaBoot 3</title>
+<link rel="icon" href="/common/favicon.png">
+<link rel="stylesheet" href="/common/style.css">
+<style>
+  main.codigo { max-width: 520px; margin: 0 auto; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; }
+  .codigo .marca { margin: 0; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+  .codigo .rotulo { margin: 0; color: var(--muted); }
+  .codigo h1 { margin: 0; font: 700 72px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; color: var(--accent); }
+  .codigo section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; line-height: 1.55; }
+  .codigo section p { margin: 0 0 10px; }
+  .codigo section p:last-child { margin: 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="spacer"></span>
+  <span id="lang"></span>
+</header>
+<main class="codigo">
+  <p class="marca">NUTELLABOOT · MARATONA SBC</p>
+  <div>
+    <p class="rotulo" data-i18n="m_machine"></p>
+    <h1 id="codigo"></h1>
+  </div>
+  <section>
+    <p data-i18n="m_what"></p>
+    <p id="equipe"></p>
+  </section>
+</main>
+<script type="module">
+import { init, t } from "/common/i18n.js";
+import { montarAjuda } from "/common/ajuda.js";
+
+// A página não consulta nada: só repete o código do endereço. Quem resolve o
+// código em máquina é o hotconfig, com a chave da sede.
+let bruto = location.pathname.replace(/^\/m\/?/, "") || location.search.slice(1);
+try {
+  bruto = decodeURIComponent(bruto);
+} catch {
+  /* "%" solto no endereço: fica o texto como veio */
+}
+const codigo = bruto.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 12);
+
+function desenhar() {
+  document.title = codigo ? `${codigo} · NutellaBoot 3` : "NutellaBoot 3";
+  document.querySelector("#codigo").textContent = codigo || "—";
+  const equipe = document.querySelector("#equipe");
+  const b = (texto) => {
+    const e = document.createElement("b");
+    e.textContent = texto;
+    return e;
+  };
+  equipe.replaceChildren(
+    b(t("m_staff")), " ", t("m_staff_how"), " ", b(t("vincular_scan")), ". ", t("m_staff_type"), " ", b(codigo || "—"), ".");
+}
+
+await init(document.querySelector("#lang"));
+montarAjuda("vincular");
+desenhar();
+document.addEventListener("nb3:langchange", desenhar);
+</script>
+</body>
+</html>

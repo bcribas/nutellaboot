@@ -326,6 +326,49 @@ def build_default_schema() -> dict:
                 ),
             },
             {
+                # quem decide é o servidor (lockinfo): a máquina recebe a
+                # variável com as outras e não a usa, e a tela antiga também vale
+                "key": "LOCK_MACHINE_CODE",
+                "type": "select",
+                "default": "auto",
+                "options": [
+                    {
+                        "value": "auto",
+                        "label": _t(
+                            "Automático: só quando a sede tem times cadastrados",
+                            "Automatic: only when the site has registered teams",
+                            "Automático: solo cuando la sede tiene equipos registrados",
+                        ),
+                    },
+                    {"value": "always", "label": _t("Sempre", "Always", "Siempre")},
+                    {
+                        "value": "never",
+                        "label": _t(
+                            "Nunca: tela genérica, sem código",
+                            "Never: generic screen, no code",
+                            "Nunca: pantalla genérica, sin código",
+                        ),
+                    },
+                ],
+                "label": _t(
+                    "Código da máquina na tela de bloqueio",
+                    "Machine code on the lock screen",
+                    "Código de la máquina en la pantalla de bloqueo",
+                ),
+                "help": _t(
+                    "Mostra um código curto e um QR na máquina sem time, para a equipe vincular o "
+                    "time pelo celular (hotconfig). Com time, o código fica pequeno no rodapé. "
+                    "Nunca deixa a tela como a de uma máquina qualquer.",
+                    "Shows a short code and a QR code on a machine without a team, so the staff "
+                    "can link the team from a phone (hotconfig). With a team, the code is small "
+                    "at the bottom. Never keeps the screen the same as on any machine.",
+                    "Muestra un código corto y un QR en la máquina sin equipo, para que el equipo "
+                    "de la sede vincule el equipo desde el celular (hotconfig). Con equipo, el "
+                    "código queda pequeño al pie. Nunca deja la pantalla como la de una máquina "
+                    "cualquiera.",
+                ),
+            },
+            {
                 "key": "LOCK_FALLBACK_PASSWORD",
                 "type": "password",
                 "default": "",

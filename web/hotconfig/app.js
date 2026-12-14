@@ -10,6 +10,8 @@ import { criarRastreador } from "/common/ordens.js";
 import { carregarRoster, renderTimes, informarMaquinas, nomeDoTime, abaTime, iniciarTimes } from "./times.js";
 import * as alertas from "./alertas.js";
 import * as sala from "./sala.js";
+import { abrirCelular, entrarVincular, iniciarVincular, informarVincular, redesenharVincular, sairVincular } from "./vincular.js";
+import { normalizarCodigo } from "./qr.js";
 
 const $ = (s) => document.querySelector(s);
 let machines = [];
@@ -173,9 +175,13 @@ let visao = "maquinas";
 function mostrarVisao(nome) {
   visao = nome;
   for (const b of document.querySelectorAll("#views button")) b.classList.toggle("on", b.dataset.view === nome);
-  for (const v of ["maquinas", "times", "sala", "alertas"]) {
+  for (const v of ["maquinas", "times", "sala", "alertas", "vincular"]) {
     $(`#pane_${v}`).classList.toggle("hidden", v !== nome);
   }
+  // o modo do celular ocupa a tela: sem a barra de cima, as abas e a faixa
+  document.body.classList.toggle("vinculando", nome === "vincular");
+  if (nome === "vincular") entrarVincular();
+  else sairVincular();
   if (nome === "times") renderTimes();
   if (nome === "sala") sala.carregarSala();
   if (nome === "alertas") alertas.carregarHistorico();
@@ -184,14 +190,18 @@ function mostrarVisao(nome) {
 }
 
 // a seção do manual que o "?" abre: a da visão, ou a do detalhe aberto
-const AJUDA = { maquinas: "hotconfig", times: "times", sala: "sala", alertas: "alertas" };
+const AJUDA = { maquinas: "hotconfig", times: "times", sala: "sala", alertas: "alertas", vincular: "vincular" };
 const ajudaAtual = () => (document.querySelector(".detail") ? "detalhe-maquina" : AJUDA[visao] || "hotconfig");
 
 function matches(m) {
   const q = $("#search").value.trim().toLowerCase();
   if (q) {
     const hay = `${m.mac} ${teamLabel(m) || ""} ${m.binding?.seat || ""}`.toLowerCase();
-    if (!hay.includes(q)) return false;
+    // o código compara normalizado (O vira 0, I e L viram 1) e por prefixo;
+    // o resto da busca, não: "Os Batatinhas" não pode virar "0S"
+    const cod = normalizarCodigo(q);
+    const peloCodigo = cod.length >= 3 && (m.code || "").startsWith(cod);
+    if (!hay.includes(q) && !peloCodigo) return false;
   }
   if (filter === "locked") return m.lock?.locked;
   if (filter === "usb") return usbAlerts(m).length > 0;
@@ -222,7 +232,8 @@ function card(m) {
   const seat = m.binding?.seat ? `#${m.binding.seat} · ` : "";
 
   el.innerHTML = `
-    <div class="team${team ? "" : " none"}">${esc(seat)}${esc(team || t("no_team"))}</div>
+    <div class="team${team ? "" : " none"}"><span class="nome">${esc(seat)}${esc(team || t("no_team"))}</span>${
+      m.code ? `<span class="codigo">${esc(m.code)}</span>` : ""}</div>
     <div class="mac">${esc(m.mac)}</div>
     <div class="metrics">
       <span>${t("memory")} <b class="${memPct > 85 ? "hot" : ""}">${memPct}%</b></span>
@@ -300,7 +311,7 @@ function showDetail(m, abrirNaAba) {
   };
   const inner = document.createElement("div");
   inner.innerHTML = `
-    <h2>${esc(teamLabel(m) || t("no_team"))} <span class="mono muted">${esc(m.mac)}</span></h2>`;
+    <h2>${esc(teamLabel(m) || t("no_team"))} ${m.code ? `<span class="codigo">${esc(m.code)}</span> ` : ""}<span class="mono muted">${esc(m.mac)}</span></h2>`;
 
   // Três abas: os gráficos do período (a leitura útil abre primeiro), o estado
   // cru de agora (a telemetria) e o histórico (o journal que a máquina manda a
@@ -597,6 +608,7 @@ async function loadAll() {
     machines = data.machines;
     rejeitadas = data.rejected || [];
     informarMaquinas(machines);
+    informarVincular(machines);
     render();
     if (visao === "times") renderTimes();
   } catch (e) {
@@ -707,6 +719,16 @@ async function main() {
   renderFilters();
   $("#search").oninput = render;
   $("#reportbtn").onclick = abrirRelatorio;
+  // aberta pelo console a tela não tem a chave da sede no link: o botão não
+  // teria o que mostrar
+  for (const b of [$("#celularbtn"), $("#bind_celular")]) {
+    b.onclick = abrirCelular;
+    if (!api.linkTemChave()) {
+      b.disabled = true;
+      b.title = t("celular_no_key");
+    }
+  }
+  iniciarVincular({ pane: $("#pane_vincular"), recarregar: loadAll, sair: () => mostrarVisao("maquinas") });
   $("#soundbtn").onclick = armarSom;
   atualizarBotaoSom();
   if (somArmado()) {
@@ -772,12 +794,13 @@ async function main() {
     renderFilters();
     atualizarBotaoSom();
     render();
+    redesenharVincular();
   });
 
   await loadAll();
   connectEvents();
   const inicial = location.hash.replace("#", "");
-  if (["times", "sala", "alertas"].includes(inicial)) mostrarVisao(inicial);
+  if (["times", "sala", "alertas", "vincular"].includes(inicial)) mostrarVisao(inicial);
   setInterval(loadAll, 30000); // rede de segurança se o SSE cair
 }
 

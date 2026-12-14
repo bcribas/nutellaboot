@@ -22,6 +22,10 @@ function imageToken() {
   return params.get("tk") || "";
 }
 
+// Se o link desta tela leva a chave da sede (o botão Celular do hotconfig
+// repassa o PRÓPRIO link; aberta pelo console, a tela não tem chave para dar).
+export const linkTemChave = () => Boolean(imageToken());
+
 // O cookie de sessão só é aceito pelo servidor junto deste cabeçalho. Um
 // <form> de outro site não consegue defini-lo, e um fetch cross-site com
 // cabeçalho custom esbarra no preflight — é o que impede CSRF agora que

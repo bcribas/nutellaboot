@@ -167,13 +167,27 @@ async def lockstate(
     request: Request,
     x_nb_boot_key: str | None = Header(None),
     key: str | None = Query(None),
+    versao: int = Query(0),
 ) -> str:
     """Consultado pela própria tela de bloqueio a cada poucos segundos —
-    redundância caso o agente esteja travado."""
-    await _autorizar(request, image, x_nb_boot_key, key)
-    from ..services import machines as m
+    redundância caso o agente esteja travado.
 
-    return "locked\n" if m.get_lock(image, m.normalize_mac(mac)).get("locked") else "unlocked\n"
+    Com `versao=1` (a tela de dezembro de 2026 em diante), o travado vem com
+    a versão do vínculo, `locked <n>`: muda quando alguém vincula a máquina, e
+    a tela busca o lockinfo de novo. Sem o parâmetro a resposta é a de sempre,
+    para quem compara o texto inteiro."""
+    await _autorizar(request, image, x_nb_boot_key, key)
+    from .. import fsdb
+    from ..services import machines as m
+    from .roster import versao_do_vinculo
+
+    mac = m.normalize_mac(mac)
+    if not m.get_lock(image, mac).get("locked"):
+        return "unlocked\n"
+    if not versao:
+        return "locked\n"
+    binding = fsdb.read_json(m.machine_dir(image, mac) / "binding.json")
+    return f"locked {versao_do_vinculo(binding)}\n"
 
 
 @router.get("/{image}/lockinfo/{mac}", name="lockinfo", response_class=JSONResponse)
@@ -184,8 +198,10 @@ async def lockinfo(
     request: Request,
     x_nb_boot_key: str | None = Header(None),
     key: str | None = Query(None),
+    tela: int = Query(1),
 ) -> dict:
-    """Dados exibidos na tela de bloqueio (time, organização, país, lugar)."""
+    """Dados exibidos na tela de bloqueio (time, organização, país, lugar).
+    `tela=2` é a tela que entende o bloco `machine` (código e QR)."""
     await _autorizar(request, image, x_nb_boot_key, key)
     from fastapi.concurrency import run_in_threadpool
 
@@ -194,7 +210,7 @@ async def lockinfo(
 
     # fora do loop: a primeira leitura de um logo o reduz (Pillow/resvg), e a
     # sala inteira pede o lockinfo no mesmo segundo do bloqueio
-    return await run_in_threadpool(build, image, m.normalize_mac(mac))
+    return await run_in_threadpool(build, image, m.normalize_mac(mac), tela)
 
 
 @router.get("/{image}/roster/logos/{org_id}", name="roster_logo")
