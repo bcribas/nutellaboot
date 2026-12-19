@@ -375,14 +375,17 @@ def test_no_interactive_read_in_client_scripts():
     """Regressão do nb2: `read` esperando teclado trava máquina desatendida —
     o boot da sala inteira parava num "Press ENTER to continue".
 
-    Duas exceções deliberadas, as duas com prazo e saída desatendida:
+    Três exceções deliberadas, todas com prazo e saída desatendida:
       * o hold do modo seed (50-seed.sh). É opt-in da sede (SEEDIMAGE), o
         `read` tem timeout de 1 s, e a liberação remota no configureitor
         garante a saída — segurar o boot ali é a função, não um esquecimento;
       * a pergunta do instalador (27-install.sh, `nb_inst_le`). Só existe com
         `nb3install=`, que só uma entrada fora do padrão do menu do pendrive
         de instalação põe, e o prazo (`NB_INST_ASK_WAIT`) cancela e reinicia
-        sem tocar em nada.
+        sem tocar em nada;
+      * o YES do factory reset (30-storage.sh, `nb_reset_pergunta`), que é a
+        MESMA pergunta do instalador: só existe com `factoryreset=y`, posto
+        pela entrada "Remover" do menu do pendrive.
     Qualquer outro `read` de teclado (sem redirecionamento, ou lendo de
     /dev/console, /dev/tty ou de uma variável *TTY) continua proibido,
     inclusive atrás de `if`. (`while read` fica de fora: é o padrão
@@ -428,6 +431,26 @@ def test_o_instalador_le_o_teclado_num_lugar_so_e_com_prazo():
     assert leituras == ['read -r -t "$1" NB_INST_LIDO'], leituras
     assert "NB_INST_TTY=${NB_INST_TTY:-/dev/console}" in codigo
     assert 'nb_inst_responde "$@" < "$NB_INST_TTY"' in codigo
+
+
+def test_a_pergunta_so_existe_no_instalador_e_no_factory_reset():
+    """A pergunta com prazo (nb_inst_pergunta) é chamada pelo instalador e pelo
+    factory reset, e o factory reset só pergunta com `factoryreset=y`: mais
+    um chamador seria uma pergunta nova no caminho do boot."""
+    chamadas = []
+    for path in CLIENT_SH:
+        for l in path.read_text().splitlines():
+            s = l.strip()
+            if s.startswith(("#", "nb_inst_pergunta()")) or "nb_inst_pergunta " not in s:
+                continue
+            chamadas.append(path.name)
+    assert sorted(set(chamadas)) == ["27-install.sh", "30-storage.sh"], chamadas
+    texto = (REPO / "client" / "stuff" / "30-storage.sh").read_text()
+    assert texto.count("nb_inst_pergunta ") == 1
+    corpo = texto.split("runpremountconfigs() {")[1]
+    assert corpo.index('if [ "$factoryreset" = y ]; then') < corpo.index("nb_reset_pergunta")
+    # o YES vem antes da varredura que apaga
+    assert corpo.index("nb_reset_pergunta") < corpo.index("nutella_findblock")
 
 
 def test_no_disabled_certificate_check():

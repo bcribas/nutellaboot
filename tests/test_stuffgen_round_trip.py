@@ -799,6 +799,16 @@ def test_o_limite_de_monitores_chega_ao_agente(imagem, raiz):
     assert _nb3_le(raiz, "NB_MAX_MONITORS") == "2"
 
 
+def test_o_menu_de_boot_chega_ao_stuff(imagem):
+    """Os campos do menu do computador instalado vão crus no stuff, e só o
+    27-install.sh os traduz (nunca vão crus ao GRUB)."""
+    texto = stuffgen.render(imagem)
+    assert "BOOT_MENU_DEFAULT='maratona'" in texto and "BOOT_MENU_TIMEOUT='10'" in texto
+    config.write_values(imagem, {"BOOT_MENU_DEFAULT": "ultimo", "BOOT_MENU_TIMEOUT": "espera"}, is_admin=True)
+    texto = stuffgen.render(imagem)
+    assert "BOOT_MENU_DEFAULT='ultimo'" in texto and "BOOT_MENU_TIMEOUT='espera'" in texto
+
+
 # --- console de texto, teclas de energia e raiz em RAM (final de 07/11/2026)
 
 

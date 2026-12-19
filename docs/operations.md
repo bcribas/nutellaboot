@@ -377,7 +377,8 @@ done
 ```
 
 As opções do menu do pendrive são parâmetros da mesma linha `kernel`:
-`cleanhome=y`, `persistenthome=n` (modo live), `factoryreset=y`. Desde 11/2026
+`cleanhome=y`, `persistenthome=n` (modo live), `factoryreset=y` (que mostra o
+que vai apagar e só apaga com o `YES`, como o instalador). Desde 11/2026
 a home vai para o disco mesmo sem `persistenthome=y` na linha: home na RAM só
 com o `persistenthome=n` explícito, e a home de 20 GB que não cabe no disco
 para o boot na tela NO HOME em vez de cair na RAM. O porquê e o
@@ -400,7 +401,7 @@ se alguém escolher uma das duas:
 | Entrada | O que faz |
 |---|---|
 | **INSTALAR no disco inteiro** | APAGA o disco. A imagem do pendrive vai para o começo dele, e o resto vira a partição do sistema e o swap. BIOS e UEFI |
-| **INSTALAR ao lado do Windows ou Linux** | Só UEFI, e nenhuma partição muda. O GRUB vai para a partição EFI; o kernel e o initrd ficam junto do sistema baixado. O Maratona Linux vira o padrão, e o Windows e os outros Linux ficam no menu dele por 10 s |
+| **INSTALAR ao lado do Windows ou Linux** | Só UEFI, e nenhuma partição muda. O GRUB vai para a partição EFI; o kernel e o initrd ficam junto do sistema baixado. O Windows e os outros Linux ficam no menu dele; o que o menu começa sozinho e o tempo vêm do configureitor |
 
 **Para gerar a imagem:**
 - **no console:** na página da imagem, seção **Pendrive de boot**, item
@@ -443,18 +444,76 @@ NB3_ADMIN_KEY=nb3a_... tools/nb3-genusb --installer \
    restrições de sempre valem: sem Fast Startup, sem BitLocker nessa
    partição. Linux só em btrfs (Fedora), LUKS ou XFS não guarda o sistema:
    ali, só o disco inteiro.
-5. A máquina mostra `DONE` e reinicia. **Tire o pendrive.** O primeiro boot
-   pelo disco baixa o sistema, como o primeiro boot de um pendrive.
+5. A máquina mostra `DONE`, com o que o menu vai começar sozinho e em quanto
+   tempo, e reinicia. **Tire o pendrive.** O primeiro boot pelo disco é sempre
+   o do Maratona Linux, mesmo com "o outro sistema" no configureitor, e baixa
+   o sistema, como o primeiro boot de um pendrive.
 
 **Depois de instalado:**
 - **Atualização:** o disco se atualiza como o pendrive. O kernel e o initrd do
   modelo são regravados no disco quando o servidor muda de par.
-- **"Remover o NutellaBoot deste computador" (factory reset):**
+- **Remover:** a entrada "Remover o NutellaBoot deste computador" (factory
+  reset) fica só no menu do **pendrive** da sala; o menu instalado não a tem,
+  porque um aluno a escolhia sem querer. Ligue pelo pendrive e escolha a
+  entrada:
+  - a tela `REMOVE?` lista as pastas `nutellaboot/` achadas nos discos, as
+    partições EFI com `\EFI\nutellaboot\` e a entrada do firmware.
+    **Digite `YES` e Enter para remover.** `NO`, fim da entrada e 10 min sem
+    resposta param na tela `STOPPED` e reiniciam sem apagar nada. Sem nada
+    instalado, a tela `NOTHING` diz isso e reinicia;
   - ao lado de outro sistema, desfaz tudo (entrada do firmware,
-    `\EFI\nutellaboot\`, `nutellaboot/`), e o sistema de antes volta a ser
-    o padrão;
+    `\EFI\nutellaboot\`, `nutellaboot/`). A tela `REMOVED` manda tirar o
+    pendrive: o próximo boot sobe o sistema que era o padrão antes. Até 12/2026
+    isso só acontecia pelo boot do disco; pelo pendrive, a pasta da ESP e a
+    entrada do firmware ficavam, primeiras na ordem, chamando um kernel
+    apagado;
   - no disco inteiro, apaga o sistema baixado e mantém a partição de boot: o
-    próximo boot baixa tudo de novo.
+    próximo boot baixa tudo de novo. Em UEFI, o pendrive pode abrir o menu do
+    disco, que não tem o Remover: o GRUB do pendrive abre o primeiro
+    `nutellaboot.conf` que o `search` acha, na ordem em que o firmware lista
+    os discos, e não o do dispositivo do boot (em VM, com disco IDE abriu o do
+    disco; com NVMe e no BIOS, o do pendrive). Decidido em 19/12/2026: fica
+    assim. As entradas INSTALAR têm a mesma limitação desde 10/2026.
+  - O menu instalado antes de 12/2026 ainda tem a entrada; ela passa pela
+    mesma tela `REMOVE?`, porque a pergunta vem do stuff, que o servidor
+    entrega.
+
+**O menu do computador instalado:**
+
+| Instalação | Entradas | Começa sozinho |
+|---|---|---|
+| ao lado | Maratona Linux, Windows, cada Linux da partição EFI, e o submenu **opções avançadas** (limpar a home, modo live) | o que o configureitor diz |
+| disco inteiro | Maratona Linux e o mesmo submenu | sempre o Maratona Linux; vale só o tempo |
+
+Os dois campos do grupo **Menu de boot do computador instalado no disco** do
+configureitor (`BOOT_MENU_DEFAULT`, `BOOT_MENU_TIMEOUT`):
+
+| Valor | Efeito |
+|---|---|
+| Maratona Linux (`maratona`, o padrão) | todo boot começa o Maratona Linux |
+| O último sistema escolhido no menu (`ultimo`) | laboratório compartilhado: o GRUB grava a entrada escolhida no `grubenv` da ESP (`\EFI\nutellaboot\grubenv`) e começa ela da próxima vez. O reinício pelo console e a autoatualização voltam ao Maratona Linux. As entradas avançadas gravam o Maratona normal, para a limpeza não se repetir em todo boot |
+| O outro sistema (`outro`) | o Windows; sem Windows, o primeiro Linux do menu; sem nenhum, o Maratona. O reinício pelo console e a autoatualização voltam ao outro sistema: numa sala de prova, não use |
+| 10, 30, 60 segundos | o tempo do menu |
+| Esperar a escolha (`espera`) | sem contagem: toda partida, inclusive o reinício pelo console, para no menu até alguém escolher |
+
+Como o valor chega à máquina:
+- o instalador grava o valor do dia no `grub.cfg` e num `menu.cfg` ao lado do
+  kernel (`nutellaboot/boot/menu.cfg` ao lado; a raiz da partição de boot no
+  disco inteiro), que o `grub.cfg` lê por cima;
+- todo boot do Maratona Linux pelo disco regrava o `menu.cfg` quando o valor
+  mudou (`nb_menu_boot`, do `27-install.sh`, chamado pelo `90-main.sh`), e o
+  GRUB o usa no boot seguinte. No disco inteiro a partição de boot é FAT: ela
+  é montada só para leitura, e para escrita só quando o arquivo muda;
+- o primeiro boot depois da instalação é sempre o do Maratona Linux
+  (`next_entry` no `grubenv`, que vale uma vez);
+- o pendrive não muda: menu de sempre, 10 s;
+- o GRUB de BIOS do disco inteiro não tem o módulo `loadenv`, por isso o
+  "último escolhido" e "o outro" não existem ali: só há o Maratona Linux;
+- **computador instalado antes de 12/2026** fica com o menu antigo (o GRUB
+  instalado nunca é regravado): com a entrada Remover, que agora pede o
+  `YES`, e sem os dois campos. Ao lado de outro sistema, rodar o instalador de
+  novo (**INSTALAR ao lado**) troca o menu sem apagar nada. No disco inteiro, só
+  reinstalando.
 
 **O que pode atrapalhar:**
 - **Secure Boot ligado:** o GRUB do pendrive não é assinado, então nem o
@@ -979,6 +1038,7 @@ detectado pelo navegador e pode ser trocado no canto superior direito.
 | Permitir pendrives / VM / mexer na rede | permissões dos competidores (bloqueados) |
 | Tema da tela de bloqueio | clássico, animado ou minimalista |
 | Código da máquina na tela de bloqueio | Automático (o código e o QR só aparecem com lista de times), Sempre ou Nunca; veja "Vínculo pelo celular" |
+| Menu de boot do computador instalado no disco | uma linha que abre, com dois campos: o que o menu começa sozinho (Maratona Linux, o último escolhido, o outro sistema) e o tempo (10, 30, 60 s ou esperar a escolha); veja "O menu do computador instalado" |
 | Senha para destravar a tela | senha local de emergência |
 
 Campos marcados como **bloqueados** aparecem em cinza com a etiqueta "Definido
@@ -2139,6 +2199,12 @@ tela de bloqueio, foram três: Automático, Sempre e Nunca).
        tools/nb3-camada-telemetria --model <modelo> --server http://127.0.0.1:8890
    ```
 
+   Confira o manifest da sede (`/boot/v3/<sede>/manifest`) antes do primeiro
+   boot: a URL de cada camada é a do servidor de quando ela foi registrada
+   (`cdn_url`). Uma camada registrada atrás de outro nome deixa a VM em
+   "Downloading layer" para sempre, antes de qualquer configuração valer
+   (visto em 12/2026, com a telemetria registrada em `nb3teste.local`).
+
 2. **O pendrive (ou o initrd do rig) aponta para o servidor de teste.** No
    QEMU com rede `user`, o host é `10.0.2.2`: ponha
    `NB_HOSTS="<nome do servidor> 10.0.2.2"` no `nutellaboot.conf`.
@@ -2172,6 +2238,15 @@ tela de bloqueio, foram três: Automático, Sempre e Nunca).
    A tela de bloqueio tem duas versões em campo (a da camada nova e a das
    máquinas que não rebootaram): confira as duas, com a camada nova
    registrada e sem ela.
+
+   O menu do computador instalado (`BOOT_MENU_*`) vale dois boots depois: o
+   boot do Maratona Linux grava o `menu.cfg`, e o GRUB do boot seguinte o
+   lê. Leia o `menu.cfg` e o `grubenv` com a VM parada (`mtype`, `ntfscat`
+   ou `debugfs` na partição) e confira a contagem e a entrada marcada numa
+   VM só do GRUB, sem rede e com `--dur` menor que o tempo do menu. Num disco
+   falso com ESP, formate a FAT com `mformat -T <setores da partição>`: sem
+   o `-T` ela diz ocupar a imagem inteira, e a tela CONFIRM do instalador
+   mostra GB livres numa ESP de 100 MB.
 
 5. **Restaure os dados de teste** (o modelo, a configuração e as camadas da
    sede) e apague as camadas de teste de `blobs/`.

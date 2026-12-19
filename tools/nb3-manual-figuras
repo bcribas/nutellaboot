@@ -368,6 +368,13 @@ SENHA = ".field:has(input[type=password])"
 figura("senhas", "anon", "/configureitor/?id={lab_livre}&tk={token_lab_livre}", "#form .field",
        antes=ROLAR % ("#form " + SENHA), altura=560,
        marcas=[(f"#form {SENHA} input", 1), (f"#form {SENHA} ~ {SENHA} input", 2), (f"#form {SENHA} ~ {SENHA} label", 3)])
+MENU_BOOT = "#form .fgroup"
+figura("menu-de-boot", "anon", "/configureitor/?id={sede}&tk={token_sede}", MENU_BOOT,
+       antes=f"const d = document.querySelector('{MENU_BOOT} details'); d.open = true;"
+             "d.scrollIntoView({block: 'center'});",
+       recorte=MENU_BOOT,
+       marcas=[(f"{MENU_BOOT} summary .fgsum", 1), (f"{MENU_BOOT} details > .field:nth-of-type(1) select", 2),
+               (f"{MENU_BOOT} details > .field:nth-of-type(2) select", 3)])
 figura("pendrive", "anon", "/configureitor/?id={sede}&tk={token_sede}", "#usbcard .usb table", recorte="#usbcard")
 figura("hotconfig", "anon", "/hotconfig/?id={sede}&tk={token_sede}", "#grid .mcard",
        marcas=[("#views", 1), ("#alertbar .arow", 2), ("#filters", 3), ("#actionbar", 4),

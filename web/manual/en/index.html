@@ -139,6 +139,7 @@
   <tr><td>Allowed monitors</td><td>More monitors than this number cause an alert.</td></tr>
   <tr><td>Lock screen theme</td><td>The appearance of the screen that covers a locked machine. See <a href="#tela-de-bloqueio">the themes</a>.</td></tr>
   <tr><td>Machine code on the lock screen</td><td>Shows the code and the QR code that the staff scans to link the team. It applies the next time the screen locks, without a restart. See <a href="#vincular">Link teams from a phone</a>.</td></tr>
+  <tr><td>Boot menu of a computer installed on the disk</td><td>A line that opens, with two fields: what the boot menu starts by itself, and after how much time. It applies only to a computer installed on the disk. See <a href="#menu-de-boot">Boot menu of an installed computer</a>.</td></tr>
   <tr><td>Seed the image (P2P), Seeder limit</td><td>Machines that downloaded the system a short time before serve it to the other machines. See <a href="#semeadores">Seeders</a>.</td></tr>
   <tr><td>Password to unlock the screen, Root password on the machines</td><td>The emergency password of the lock screen and the password of <code>root</code>. See <a href="#senhas">Passwords</a>.</td></tr>
 </table>
@@ -203,6 +204,24 @@
 <p>The <strong>installer USB drive</strong> installs the boot on the disk of the machine. Then the machine can start without a USB drive. The menu starts on the normal boot. The installation starts only if a person selects it and types YES.</p>
 <p class="nota">An installation on the whole disk erases the disk of the machine.</p>
 <p>The <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> page on the wiki gives the disk space that the machine needs. The machine needs 30 GB free on one partition at the first boot. It needs 10 GB free in the home at the start of the contest.</p>
+<h3 id="menu-de-boot">Boot menu of an installed computer</h3>
+<p>A computer installed on the disk opens a boot menu. The menu shows Maratona Linux. Next to another system, the menu also shows Windows and each Linux system. <strong>Clean home</strong> and <strong>live mode</strong> are in the entry <strong>opções avançadas (advanced options)</strong>.</p>
+<p>The menu of an installed computer has no entry to remove NutellaBoot, because a student can select it by accident. To remove NutellaBoot, start the computer from the USB drive of the room, select <strong>Remover o NutellaBoot deste computador</strong> and type YES. Before the question, the screen shows what it deletes. On a computer with Maratona Linux on the whole disk, in UEFI mode, the USB drive can show the boot menu of the disk. That menu has no entry to remove NutellaBoot. This occurs when the firmware finds the disk before the USB drive.</p>
+<p>In the configureitor, the line <strong>Boot menu of a computer installed on the disk</strong> opens two fields:</p>
+<figure><img src="../fig/en/menu-de-boot.webp" alt="The boot menu line, open in the configureitor"><figcaption>The line with a summary of the values (1), what the menu starts by itself (2) and the menu time (3).</figcaption></figure>
+<table>
+  <tr><th>What the boot menu starts by itself</th><th>Result</th></tr>
+  <tr><td>Maratona Linux</td><td>The default. Each boot starts Maratona Linux.</td></tr>
+  <tr><td>The last system chosen in the menu</td><td>For a shared lab. After the students select Maratona Linux one time, each restart goes back to it. This includes a restart from the console. When a person selects Windows, the lab starts Windows again.</td></tr>
+  <tr><td>The other system (Windows or Linux)</td><td>Starts Windows. If there is no Windows, it starts the first Linux system in the menu. Maratona Linux starts only when a person selects it. A restart from the console and the automatic update go back to the other system.</td></tr>
+</table>
+<table>
+  <tr><th>Boot menu time</th><th>Result</th></tr>
+  <tr><td>10, 30 or 60 seconds</td><td>How long the menu waits before it starts the system. The default is 10 seconds.</td></tr>
+  <tr><td>Wait for a choice (no countdown)</td><td>The computer stops at the menu on each boot. This includes a restart from the console and the automatic update. A person must select the system at the computer.</td></tr>
+</table>
+<p>Each computer gets the change when it starts Maratona Linux. The menu uses the change on the next boot. The first boot after the installation always starts Maratona Linux. A computer installed on the whole disk has only Maratona Linux, so only the time applies. The USB drive keeps its usual menu and 10 seconds.</p>
+<p>A computer installed before December 2026 has the old menu, with the entry to remove NutellaBoot. To change the menu of a computer installed next to another system, use the installer USB drive again with <strong>INSTALAR ao lado do Windows ou Linux</strong>. This erases nothing.</p>
 </section>
 
 <section id="hotconfig">

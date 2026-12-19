@@ -184,8 +184,99 @@ checkminram() {
     nb_log "RAM: ${_cur} MB (minimum ${MINRAM} MB)"
 }
 
+# --- factory reset (`factoryreset=y`) ---
+#
+# Apaga o sistema baixado e as homes de TODAS as imagens, e ao lado de outro
+# sistema desinstala. Só com o YES de quem está na frente, na pergunta do
+# instalador (nb_inst_pergunta, 27-install.sh: uma leitura só, com prazo; sem
+# resposta nada muda e a máquina reinicia). É a terceira exceção da
+# invariante 5, e só existe com factoryreset=y, que só a entrada "Remover" do
+# menu do pendrive põe (e a dos menus instalados antes de 12/2026). O menu do
+# computador instalado não tem mais a entrada: um aluno desinstalava a
+# máquina com uma seta e um Enter.
+
+# As partições com a pasta nutellaboot, só lendo: "dispositivo tipo".
+nb_reset_achados() {
+    nb_storage_drivers
+    mkdir -p "$BLOCKROOT"
+    # shellcheck disable=SC2086
+    for _nra_d in ${NB_RESET_DEVS:-/dev/nvme*n*p* /dev/sd?? /dev/vd?? /dev/mmcblk*p*}; do
+        [ -e "$_nra_d" ] || continue
+        _nra_t=$(blkid -p -s TYPE -o value "$_nra_d" 2> /dev/null)
+        case "$_nra_t" in
+            ext3 | ext4 | ntfs) ;;
+            *) continue ;;
+        esac
+        mount -t "$_nra_t" -o ro "$_nra_d" "$BLOCKROOT" 2> /dev/null || continue
+        [ -d "$STORAGEDIR" ] && printf '%s %s\n' "$_nra_d" "$_nra_t"
+        umount "$BLOCKROOT" 2> /dev/null
+    done
+    return 0
+}
+
+# $1 marca de erro, $2 o arquivo do nb_reset_achados, $3 o das ESPs
+nb_reset_tela() {
+    nb_screen "REMOVE?" \
+        "!NutellaBoot will be REMOVED from this computer." \
+        ""
+    if [ -s "$2" ]; then
+        nb_ui_text "The folder nutellaboot (system, homes of all sites, swap file) on:"
+        awk 'NR <= 3 {printf "%s (%s)\n", $1, $2} END {if (NR > 3) print "... and more"}' "$2" |
+            while read -r _nrt_l; do
+                nb_ui_dim "    $_nrt_l"
+            done
+    fi
+    if [ -s "$3" ]; then
+        nb_ui_text "$(printf 'The boot loader EFI/nutellaboot on: %.40s' \
+            "$(awk '{printf "%s%s", (NR > 1 ? ", " : ""), $1}' "$3")")"
+        nb_ui_text "and the firmware boot entry '$NB_INST_LABEL'."
+    fi
+    printf '\n'
+    nb_ui_dim "Other systems and their files are not touched."
+    nb_inst_tela_pe "$1" "Type YES and press Enter to remove. NO cancels." \
+        "Only the whole word YES removes: type YES or NO."
+}
+
+# Não volta. Nada foi apagado.
+nb_reset_cancelado() {
+    case "${NB_INST_MOTIVO:-}" in
+        no) _nrc_r="the answer was NO." ;;
+        prazo) _nrc_r="there was no answer in time." ;;
+        *) _nrc_r="no answer could be read from the keyboard." ;;
+    esac
+    nb_warn "factory reset cancelled: $_nrc_r"
+    nb_fatal_screen "STOPPED" \
+        "!The removal was cancelled: $_nrc_r" \
+        "Nothing was changed on this computer." \
+        "" \
+        "!What to do:" \
+        "  -> to remove NutellaBoot, select the removal entry again and type YES" \
+        "  -> to start Maratona Linux, select the first entry of the boot menu"
+}
+
+# Volta só com o YES.
+nb_reset_pergunta() {
+    mkdir -p "$NB_INST_TMP"
+    nb_reset_achados > "$NB_INST_TMP/reset"
+    nb_inst_esps_nossas > "$NB_INST_TMP/reset-esp"
+    if [ ! -s "$NB_INST_TMP/reset" ] && [ ! -s "$NB_INST_TMP/reset-esp" ]; then
+        nb_fatal_screen "NOTHING" \
+            "!NutellaBoot was not found on this computer. Nothing was changed." \
+            "" \
+            "No partition has the folder nutellaboot, and no EFI system" \
+            "partition has the Maratona Linux boot loader." \
+            "" \
+            "!What to do:" \
+            "  -> if the disk has NutellaBoot, it was not detected: check the" \
+            "     controller mode (AHCI) in the firmware setup"
+    fi
+    nb_inst_pergunta nb_reset_tela nb_inst_sim "$NB_INST_TMP/reset" "$NB_INST_TMP/reset-esp" ||
+        nb_reset_cancelado
+}
+
 runpremountconfigs() {
     if [ "$factoryreset" = y ]; then
+        nb_reset_pergunta
         nutella_findblock
         # Instalado no disco (27-install.sh) não há pendrive para tirar: ao
         # lado de outro sistema a remoção desfaz a entrada do firmware e a pasta
@@ -217,6 +308,26 @@ runpremountconfigs() {
                     "  -> nothing: let it restart and download the system again"
                 ;;
         esac
+        # pelo pendrive: a instalação ao lado de outro sistema também sai.
+        # Só com a pasta EFI/nutellaboot numa ESP: a entrada do firmware do
+        # disco inteiro tem o mesmo rótulo, e lá o disco é do Maratona Linux
+        # (a entrada fica, e a tela "volta o sistema de antes" seria falsa)
+        NB_INST_DESFEZ=
+        if [ -s "$NB_INST_TMP/reset-esp" ]; then
+            nb_inst_desinstala
+        fi
+        if [ -n "${NB_INST_DESFEZ:-}" ]; then
+            nb_fatal_screen "REMOVED" \
+                "!NutellaBoot has been removed from this computer." \
+                "" \
+                "The downloaded system, the persistent home, the swap file," \
+                "the boot loader on the disk and the boot entry were all" \
+                "deleted. Your other systems and files were not touched." \
+                "" \
+                "!What to do:" \
+                "  -> take the USB drive out NOW: without it, the next boot" \
+                "     starts the system that was the default before"
+        fi
         nb_fatal_screen "REMOVED" \
             "!NutellaBoot has been removed from this machine." \
             "" \

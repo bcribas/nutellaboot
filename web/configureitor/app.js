@@ -221,9 +221,42 @@ function renderList(field, locked) {
   return div;
 }
 
+// Os campos com o mesmo `group` no esquema ficam numa linha só, que abre: a
+// lista já passa de vinte campos, e os do menu de boot só interessam a quem
+// instalou no disco. O resumo mostra o que vale, para quem não abre.
+const linhaDoGrupo = (id) => {
+  const div = document.createElement("div");
+  div.className = "field fgroup";
+  const det = document.createElement("details");
+  const sum = document.createElement("summary");
+  const titulo = document.createElement("span");
+  titulo.className = "flabel";
+  titulo.textContent = t(`config_group_${id}`);
+  const resumo = document.createElement("span");
+  resumo.className = "fgsum";
+  sum.append(titulo, resumo);
+  det.appendChild(sum);
+  div.appendChild(det);
+  return { div, det, titulo, resumo, campos: [] };
+};
+
+const resumoDoGrupo = (campos) =>
+  campos
+    .map((f) => {
+      const v = values[f.key];
+      if (f.type === "bool") return t(v ? "yes" : "no");
+      const opt = (f.options || []).find((o) => String(o.value) === String(v));
+      return opt ? tr(opt.label) || opt.value : "";
+    })
+    .filter(Boolean)
+    .join(" · ");
+
 function renderForm() {
   const form = $("#form");
+  // o Salvar redesenha o formulário: o grupo aberto continua aberto
+  const abertos = new Set([...form.querySelectorAll(".fgroup details[open]")].map((d) => d.dataset.grupo));
   form.innerHTML = "";
+  const grupos = new Map();
   // Num laboratório de sub-admin, dizer só "definido pela organização" mandava
   // procurar quem não trava nada: o aviso diz que é o perfil e onde se muda.
   const travados = canEditLocked ? 0 : schema.fields.filter((f) => f.locked).length;
@@ -238,7 +271,32 @@ function renderForm() {
     else if (field.type === "list") el = renderList(field, locked);
     else if (field.type === "password") el = renderPassword(field, locked);
     else el = renderText(field, locked);
-    form.appendChild(el);
+    if (!field.group) {
+      form.appendChild(el);
+      continue;
+    }
+    let g = grupos.get(field.group);
+    if (!g) {
+      g = linhaDoGrupo(field.group);
+      g.det.dataset.grupo = field.group;
+      g.det.open = abertos.has(field.group);
+      grupos.set(field.group, g);
+      form.appendChild(g.div);
+    }
+    g.campos.push({ ...field, locked });
+    g.det.appendChild(el);
+  }
+  for (const g of grupos.values()) {
+    if (g.campos.every((f) => f.locked)) {
+      const mark = document.createElement("span");
+      mark.className = "lockmark";
+      mark.textContent = t(lockedBy === "organization" ? "locked_field" : "locked_field_profile");
+      g.titulo.appendChild(mark);
+    }
+    const atualiza = () => (g.resumo.textContent = resumoDoGrupo(g.campos));
+    atualiza();
+    // o `change` do select chega aqui depois do onchange dele, que já gravou
+    g.det.addEventListener("change", atualiza);
   }
 }
 

@@ -10,6 +10,9 @@ Formato de cada campo:
   options   [{value, label}] para select; para list, as opções disponíveis
   default   valor inicial
   locked    true = só administração altera (o "perfil bloqueado" da maratona)
+  group     opcional: os campos do mesmo grupo aparecem juntos no configureitor,
+            numa linha que abre (o título vem de `config_group_<grupo>` nos
+            idiomas das telas)
 """
 
 from __future__ import annotations
@@ -413,6 +416,88 @@ def build_default_schema() -> dict:
                     "Para la consola de texto (Ctrl+Alt+F3). En blanco mantiene la contraseña actual; sin "
                     "contraseña en esta imagen ni en el modelo, vale la contraseña de root de la imagen "
                     "base. Guardada solo como hash, en el formato de /etc/shadow.",
+                ),
+            },
+            # Os dois só valem no computador instalado no disco (27-install.sh):
+            # o instalador os escreve no `menu.cfg` que o GRUB lê, e cada boot do
+            # Maratona Linux o regrava quando mudam. O pendrive não os lê. No fim
+            # da lista porque é ali que o campo novo entra nos modelos que já
+            # existem; o `group` junta os dois numa linha só do configureitor.
+            {
+                "key": "BOOT_MENU_DEFAULT",
+                "type": "select",
+                "group": "boot_menu",
+                "default": "maratona",
+                "options": [
+                    {"value": "maratona", "label": "Maratona Linux"},
+                    {
+                        "value": "ultimo",
+                        "label": _t(
+                            "O último sistema escolhido no menu",
+                            "The last system chosen in the menu",
+                            "El último sistema elegido en el menú",
+                        ),
+                    },
+                    {
+                        "value": "outro",
+                        "label": _t(
+                            "O outro sistema (Windows ou Linux)",
+                            "The other system (Windows or Linux)",
+                            "El otro sistema (Windows o Linux)",
+                        ),
+                    },
+                ],
+                "label": _t(
+                    "O que o menu de boot começa sozinho",
+                    "What the boot menu starts by itself",
+                    "Lo que el menú de arranque inicia solo",
+                ),
+                "help": _t(
+                    "Com \"o último escolhido\", depois que os alunos escolhem o Maratona Linux uma "
+                    "vez, todo reinício volta a ele, inclusive o reinício pelo console. Com \"o outro "
+                    "sistema\", o reinício pelo console e a atualização automática começam o Windows "
+                    "ou o Linux. Num computador só com o Maratona Linux, ele sempre começa.",
+                    "With \"the last system chosen\", after the students choose Maratona Linux one "
+                    "time, each restart goes back to it, also a restart from the console. With \"the "
+                    "other system\", a restart from the console and the automatic update start "
+                    "Windows or Linux. On a computer with only Maratona Linux, it always starts.",
+                    "Con \"el último elegido\", después de que los alumnos eligen Maratona Linux una "
+                    "vez, todo reinicio vuelve a él, incluso el reinicio desde la consola. Con \"el "
+                    "otro sistema\", el reinicio desde la consola y la actualización automática "
+                    "inician Windows o Linux. En un computador solo con Maratona Linux, siempre "
+                    "inicia él.",
+                ),
+            },
+            {
+                "key": "BOOT_MENU_TIMEOUT",
+                "type": "select",
+                "group": "boot_menu",
+                "default": "10",
+                "options": [
+                    {"value": "10", "label": _t("10 segundos", "10 seconds", "10 segundos")},
+                    {"value": "30", "label": _t("30 segundos", "30 seconds", "30 segundos")},
+                    {"value": "60", "label": _t("60 segundos", "60 seconds", "60 segundos")},
+                    {
+                        "value": "espera",
+                        "label": _t(
+                            "Esperar a escolha (sem contagem)",
+                            "Wait for a choice (no countdown)",
+                            "Esperar la elección (sin cuenta regresiva)",
+                        ),
+                    },
+                ],
+                "label": _t("Tempo do menu de boot", "Boot menu time", "Tiempo del menú de arranque"),
+                "help": _t(
+                    "Quanto tempo o menu espera antes de começar o sistema. Com \"esperar a "
+                    "escolha\", a máquina para no menu em todo boot, inclusive no reinício pelo "
+                    "console e na atualização automática. O pendrive continua com 10 segundos.",
+                    "How long the menu waits before it starts the system. With \"wait for a "
+                    "choice\", the computer stops at the menu on each boot, also on a restart from "
+                    "the console and on the automatic update. The USB drive keeps 10 seconds.",
+                    "Cuánto tiempo espera el menú antes de iniciar el sistema. Con \"esperar la "
+                    "elección\", la máquina se detiene en el menú en cada arranque, incluso en el "
+                    "reinicio desde la consola y en la actualización automática. El pendrive sigue "
+                    "con 10 segundos.",
                 ),
             },
         ],

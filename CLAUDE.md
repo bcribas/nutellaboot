@@ -32,13 +32,16 @@ Três partes: **servidor** (FastAPI, `server/`), **cliente de boot**
 
 5. **Nada de `read` interativo no caminho de boot.** Máquina de prova boota
    sozinha; um prompt esperando ENTER trava a sala inteira. Há um teste que
-   falha se aparecer (`tests/test_bootstrap_shell.py`). Duas exceções
-   sancionadas, as duas com prazo e saída desatendida: o hold do modo seed
-   (`50-seed.sh`) — opt-in da sede, `read` com timeout de 1 s e liberação
-   remota no configureitor — e a pergunta do instalador (`27-install.sh`,
-   `nb_inst_le`) — só com `nb3install=`, que só uma entrada fora do padrão do
-   menu do pendrive de instalação põe, e sem resposta em 10 min nada muda e a
-   máquina reinicia.
+   falha se aparecer (`tests/test_bootstrap_shell.py`). Três exceções
+   sancionadas, todas com prazo e saída desatendida:
+   - o hold do modo seed (`50-seed.sh`): opt-in da sede, `read` com timeout
+     de 1 s e liberação remota no configureitor;
+   - a pergunta do instalador (`27-install.sh`, `nb_inst_le`): só com
+     `nb3install=`, que só uma entrada fora do padrão do menu do pendrive de
+     instalação põe, e sem resposta em 10 min nada muda e a máquina reinicia;
+   - o YES do factory reset (`30-storage.sh`, `nb_reset_pergunta`), que é a
+     MESMA pergunta (`nb_inst_pergunta`) e só existe com `factoryreset=y`, da
+     entrada Remover do menu do pendrive. Há teste contando os chamadores.
 
 6. **Certificado sempre verificado.** Nada de `--check-certificate=false`. A
    única exceção é `GET /boot/v3/time`, que existe justamente para acertar o
@@ -264,7 +267,28 @@ Três partes: **servidor** (FastAPI, `server/`), **cliente de boot**
     - o GRUB gravado nunca é atualizado (a autoatualização só troca kernel e
       initrd): a imagem da sede carrega `layout` no estado
       (`usb.GRUB_LAYOUT`), e a rota `/boot/v3/<sede>/install` regera as de
-      desenho anterior. Há teste (`tests/test_install.py`).
+      desenho anterior. Por isso o que a sede muda depois vai num arquivo à
+      parte, o `menu.cfg` ao lado do kernel, que o `grub.cfg` instalado lê e
+      que todo boot do Maratona Linux regrava quando o valor do configureitor
+      mudou (`nb_menu_boot`). O `menu.cfg` é EXECUTADO pelo GRUB: ele só leva
+      valores da lista (`nb_menu_comeca`, `nb_menu_tempo`), nunca o texto do
+      formulário. Na FAT do disco inteiro, monta só para leitura e grava só
+      quando muda;
+    - o menu instalado não tem o Remover (um aluno o escolhia sem querer). O
+      disco inteiro troca o `grub.cfg` da cópia da imagem antes do `dd`
+      (`nb_inst_prepara_imagem`), e sem conseguir isso não apaga o disco. O
+      GRUB de BIOS do pendrive não tem `loadenv`: o menu do disco inteiro não
+      usa `load_env`/`save_env`. O `grubenv` da ESP (ao lado) nasce na
+      instalação com 1024 bytes, porque o `save_env` do GRUB só regrava no
+      lugar;
+    - o Remover do pendrive pede o YES e desfaz também a instalação ao lado
+      (`nb_inst_desinstala`), mas só quando uma ESP tem a pasta
+      `EFI/nutellaboot`: a entrada do firmware do disco inteiro tem o mesmo
+      rótulo, e casar só pelo rótulo a apagaria. Há teste
+      (`tests/test_install.py`). No disco inteiro em UEFI o pendrive pode
+      abrir o menu do disco (o GRUB embutido fica com o primeiro
+      `nutellaboot.conf` do `search`, na ordem dos controladores), e aí não
+      há Remover nem INSTALAR: visto em VM e aceito em 19/12/2026.
 
 ## Nomenclatura
 

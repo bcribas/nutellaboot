@@ -57,6 +57,7 @@ São cerca de 1620 testes em cerca de 4 min. O que cada arquivo cobre:
 | `test_qr_hotconfig.py` | o QR de ponta a ponta, no node, com as bibliotecas de verdade: o QR do servidor e o do botão Celular são lidos pelo jsQR, e o modo celular ignora o QR que leva a chave da sede |
 | `test_vendor.py` | as bibliotecas de terceiros de `web/vendor/` são as publicadas, byte a byte (sha256 e versão no README de lá) |
 | `test_lock_screen.py` | a tela de bloqueio com gjs de verdade e curl de mentira: monta a janela sempre, só guarda JSON válido no cache, e recarrega no lugar quando a versão do vínculo muda |
+| `test_install.py` | o instalador no disco com um sysfs, discos e firmware de mentira: só instala com a flag e com o YES digitado, nunca escolhe o pendrive nem disco USB, confere o md5 antes de tocar no disco, as telas cabem em 25 linhas; os menus instalados (sem o Remover, o padrão pelo id, o submenu, o `grubenv` de 1024 bytes, cada opção do configureitor validada pelo `grub2-script-check`, nada de `loadenv` no menu do disco inteiro), o `menu.cfg` regravado no boot só quando muda, e o factory reset (o YES antes de apagar, e pelo pendrive desfaz a instalação ao lado) |
 | `test_teste_cliques.py` | toda tela de `web/` e todo tema da tela de bloqueio tem roteiro no `tools/nb3-teste-cliques` (as telas antigas numa lista que só diminui) |
 
 `tests/fixtures/` guarda arquivos tirados da camada base publicada (o script

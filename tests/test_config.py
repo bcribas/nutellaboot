@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pathlib import Path
 
 from server.app import fsdb
 from server.app.services import config as cfg
@@ -475,6 +476,34 @@ def test_campo_novo_do_esquema_padrao_chega_a_modelo_antigo(data_root):
     # e o que o modelo já tinha continua sendo dele
     assert campos["TIMEZONE"]["default"] == "America/Bahia"
     assert campos["TIMEZONE"]["options"], "os metadados do padrão também entram"
+
+
+def test_o_menu_de_boot_e_um_grupo_de_dois_campos(data_root):
+    """O que o menu do computador instalado começa sozinho e depois de quanto
+    tempo (27-install.sh lê os valores pelo stuff). Os dois vão no mesmo
+    grupo, uma linha só do configureitor, e o padrão é o menu de sempre."""
+    from server.app.services import config as cfg, store
+
+    fsdb.write_json(data_root / "models" / "velho" / "model.json", {"layers": []})
+    # gravado com os campos, mas antes de o grupo existir: o grupo vem do padrão
+    fsdb.write_json(
+        data_root / "models" / "velho" / "schema.json",
+        {"fields": [{"key": "BOOT_MENU_TIMEOUT", "type": "select", "default": "30"}]},
+    )
+    store.create_site_image("sala9", "S", "velho")
+    campos = {f["key"]: f for f in cfg.schema_for("sala9").get("fields", [])}
+    padrao = campos["BOOT_MENU_DEFAULT"]
+    assert padrao["default"] == "maratona" and not padrao.get("locked")
+    assert [o["value"] for o in padrao["options"]] == ["maratona", "ultimo", "outro"]
+    tempo = campos["BOOT_MENU_TIMEOUT"]
+    assert tempo["default"] == "30", "o padrão gravado no modelo é dele"
+    assert [o["value"] for o in tempo["options"]] == ["10", "30", "60", "espera"]
+    assert padrao["group"] == tempo["group"] == "boot_menu"
+    # os valores que o 27-install.sh conhece (nb_menu_comeca, nb_menu_tempo)
+    sh = (Path(__file__).resolve().parents[1] / "client" / "stuff" / "27-install.sh").read_text()
+    assert "ultimo | outro) printf" in sh and "30 | 60) printf" in sh and "espera) printf" in sh
+    with pytest.raises(cfg.ConfigError):
+        cfg.write_values("sala9", {"BOOT_MENU_TIMEOUT": "0"}, is_admin=True)
 
 
 def test_nome_reservado_no_allowlist_e_recusado(client, img, admin_key):

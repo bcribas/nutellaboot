@@ -306,7 +306,10 @@ fim - 4 GB     p3  swap "NB3SWAP"
    exceção da invariante 5. A pergunta vem antes do download. Até ali o
    servidor só disse o tamanho da imagem, e o técnico responde e segue para a
    próxima máquina.
-3. **Gravação.** A imagem vai para o começo do disco com `dd`, e o GPT
+3. **Gravação.** Antes do `dd`, o instalador troca o `grub.cfg` da cópia da
+   imagem na RAM pelo menu do disco instalado (sem o Remover) e grava ali o
+   `wifi.conf` da sede e o `menu.cfg`. Se não consegue, para antes de apagar.
+   A imagem vai para o começo do disco com `dd`, e o GPT
    reserva que o Windows deixou no fim é apagado. Depois, o instalador:
    - sorteia de novo a assinatura do MBR e o número de série da FAT (nas
      duas cópias do setor de boot), porque o disco não pode ficar com a
@@ -325,7 +328,9 @@ Daí em diante o boot do disco é o do pendrive. O initrd acha a NB3CFG (agora
 num disco interno, e por isso não mostra a faixa "pode retirar"). A
 autoatualização regrava o par nela. O swap usa a partição com o nosso rótulo,
 e nunca a de outro sistema, que pode guardar a hibernação dele. O factory
-reset apaga o sistema baixado e mantém a partição de boot. O tamanho do swap
+reset (pelo pendrive) apaga o sistema baixado e mantém a partição de boot. O
+menu tem o Maratona Linux e o submenu das opções avançadas; o GRUB de BIOS não
+tem o `loadenv`, por isso ali não há "o último escolhido". O tamanho do swap
 muda com `nb3swap=<GB>` na linha do kernel (0 é sem swap). O MBR limita a
 instalação aos primeiros 2 TiB do disco.
 
@@ -356,16 +361,31 @@ instalação aos primeiros 2 TiB do disco.
   a chave de boot exige instalar de novo, como exige regravar o pendrive.
 - **Autoatualização:** com `NB_DISKBOOT` ela troca o par em
   `nutellaboot/boot/` por `mv`, no mesmo disco onde o conferiu.
-- **Menu:** o "Maratona Linux" é o padrão, com 10 s para escolher. Depois
-  vêm o "Windows" (o `bootmgfw.efi`) e um item para cada Linux da ESP, com o
-  nome da pasta dele (`EFI/ubuntu`). O item chama o mesmo arquivo que a
-  entrada do firmware da distribuição: o `shimx64.efi`, ou o `grubx64.efi`
-  (no openSUSE `shim.efi`/`grub.efi`; o `systemd-bootx64.efi`). Pasta sem
-  carregador conhecido fica de fora, e o sistema dela continua no menu de
-  boot do firmware.
-- **Remover o NutellaBoot:** desfaz tudo: a entrada do firmware,
-  `\EFI\nutellaboot\` e `nutellaboot/`. O sistema que era o padrão antes
-  volta a ser, exatamente como estava.
+- **Menu:** primeiro o "Maratona Linux", depois o "Windows" (o
+  `bootmgfw.efi`) e um item para cada Linux da ESP, com o nome da pasta dele
+  (`EFI/ubuntu`). O item chama o mesmo arquivo que a entrada do firmware da
+  distribuição: o `shimx64.efi`, ou o `grubx64.efi` (no openSUSE
+  `shim.efi`/`grub.efi`; o `systemd-bootx64.efi`). Pasta sem carregador
+  conhecido fica de fora, e o sistema dela continua no menu de boot do
+  firmware. Por último, o submenu "opções avançadas" (limpar a home, modo
+  live). Não há o Remover. Cada entrada tem um id (`maratona`, `windows`,
+  `os-<pasta>`), e o padrão é escolhido pelo id:
+  - o `grub.cfg` põe o valor da instalação e lê por cima o
+    `nutellaboot/boot/menu.cfg` (`nb3_comeca` e `timeout`), que o boot do
+    Maratona Linux regrava quando o configureitor mudou;
+  - "o último escolhido" lê `saved_entry` do `\EFI\nutellaboot\grubenv`, e
+    cada entrada o grava (`save_env`) antes de começar o sistema;
+  - o `next_entry=maratona` que a instalação deixa no `grubenv` faz o primeiro
+    boot ser o do Maratona Linux, uma vez só;
+  - o `grubenv` nasce na instalação com 1024 bytes: o `save_env` do GRUB só
+    regrava um arquivo que já existe, no lugar. Sem ele (ESP cheia), o menu
+    funciona e só o "último escolhido" deixa de lembrar.
+- **Remover o NutellaBoot** (pelo pendrive, com o YES): desfaz tudo: a entrada
+  do firmware, `\EFI\nutellaboot\` e `nutellaboot/`. O sistema que era o
+  padrão antes volta a ser, exatamente como estava. A ESP e a entrada saem
+  também pelo pendrive (até 12/2026 ficavam). Pelo pendrive, a entrada só sai
+  quando uma ESP tem a pasta `EFI/nutellaboot`: a do disco inteiro tem o mesmo
+  rótulo e fica.
 - **O que os outros sistemas impõem:**
   - o Secure Boot tem de estar desligado, como no pendrive;
   - com BitLocker, mudar a cadeia de boot faz o Windows pedir a chave de
@@ -398,7 +418,29 @@ partição em `nb3cfg=`, então tudo fica na mesma partição:
 
 O GRUB e o `grub.cfg` gravados nunca são atualizados (a autoatualização só
 troca kernel e initrd). Por isso a imagem da sede guarda a versão do desenho
-(`layout` no estado), e a rota do instalador regera as anteriores.
+(`layout` no estado), e a rota do instalador regera as anteriores. O que a
+sede muda depois de instalado vai no `menu.cfg`, um arquivo à parte que o
+`grub.cfg` lê.
+
+### Factory reset
+
+A entrada "Remover o NutellaBoot deste computador" do pendrive põe
+`factoryreset=y`. Antes de procurar o que apagar, o `30-storage.sh` monta
+só para leitura cada partição NTFS ou ext4 e mostra a tela `REMOVE?`: as
+pastas `nutellaboot/`, as ESPs com `EFI/nutellaboot` e a entrada do firmware.
+Só o YES digitado remove; é a mesma pergunta do instalador
+(`nb_inst_pergunta`), a terceira exceção da invariante 5. `NO`, fim da
+entrada e o prazo de 10 min reiniciam sem tocar em nada. Sem nada achado, a
+tela `NOTHING` reinicia.
+
+Num computador instalado no disco inteiro, o pendrive nem sempre mostra a
+entrada: o GRUB embutido abre o primeiro `nutellaboot.conf` que o `search`
+acha, e a partição de boot do disco tem um. Em UEFI a ordem é a dos
+controladores, não a do dispositivo do boot (em VM, disco IDE ganhou do USB, e
+o USB ganhou do NVMe); no BIOS o disco do boot é o `hd0` e o pendrive ganha.
+Com o menu do disco, que não tem o Remover, não há remoção pelo menu
+(decidido em 19/12/2026). As entradas INSTALAR do pendrive de instalação têm a
+mesma limitação desde 10/2026.
 
 ## Wifi
 

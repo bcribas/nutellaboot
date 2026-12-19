@@ -7,10 +7,7 @@
 # novos têm de sobreviver ao reinício.
 nb_find_storage() {
     [ -n "${nb_storage_scanned:-}" ] && return 0
-    for mod in squashfs overlay loop ahci ext4 fuse virtio_blk virtio_net nvme sd_mod; do
-        modprobe "$mod" 2>/dev/null
-    done
-    wait_for_udev 10
+    nb_storage_drivers
 
     PATH="$PATH:/usr/bin"
     nutella_findblock
@@ -19,6 +16,15 @@ nb_find_storage() {
     # mount_layers, como tinha antes
     [ -n "$possibledisks" ] && nb_storage_scanned=1
     return 0
+}
+
+# Os drivers dos discos e dos sistemas de arquivos. Também antes da pergunta do
+# factory reset (30-storage.sh), que olha os discos antes da varredura.
+nb_storage_drivers() {
+    for mod in squashfs overlay loop ahci ext4 fuse virtio_blk virtio_net nvme sd_mod; do
+        modprobe "$mod" 2>/dev/null
+    done
+    wait_for_udev 10
 }
 
 # Monta $1 em $BLOCKROOT: ext4, senão NTFS (o FSTYPE diz qual).

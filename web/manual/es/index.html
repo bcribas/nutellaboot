@@ -139,6 +139,7 @@
   <tr><td>Monitores permitidos</td><td>Más monitores que este número generan una alerta.</td></tr>
   <tr><td>Tema de la pantalla de bloqueo</td><td>La apariencia de la pantalla que cubre la máquina bloqueada. Vea <a href="#tela-de-bloqueio">los temas</a>.</td></tr>
   <tr><td>Código de la máquina en la pantalla de bloqueo</td><td>Muestra el código y el QR que el equipo de la sede lee para vincular el equipo. Vale la próxima vez que la pantalla se bloquee, sin reiniciar. Vea <a href="#vincular">Vincular equipos desde el celular</a>.</td></tr>
+  <tr><td>Menú de arranque del computador instalado en el disco</td><td>Una línea que se abre, con dos campos: lo que el menú de arranque inicia solo y después de cuánto tiempo. Vale solo para el computador instalado en el disco. Vea <a href="#menu-de-boot">Menú de arranque del computador instalado</a>.</td></tr>
   <tr><td>Sembrar la imagen (P2P), Límite de sembradores</td><td>Las máquinas que acaban de descargar el sistema lo sirven a las otras. Vea <a href="#semeadores">Sembradores</a>.</td></tr>
   <tr><td>Contraseña para desbloquear la pantalla, Contraseña de root en las máquinas</td><td>La contraseña de emergencia de la pantalla de bloqueo y la contraseña de <code>root</code>. Vea <a href="#senhas">Contraseñas</a>.</td></tr>
 </table>
@@ -203,6 +204,24 @@
 <p>La <strong>memoria USB de instalación</strong> instala el arranque en el disco de la máquina, para que la máquina encienda sin memoria USB. El menú empieza en el arranque normal. La instalación solo ocurre si alguien la elige y escribe YES.</p>
 <p class="nota">Instalar en el disco completo borra el disco de la máquina.</p>
 <p>El espacio en disco que necesita la máquina está en la página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> de la wiki: 30 GB libres en una partición en el primer arranque y 10 GB libres en la home al inicio de la prueba.</p>
+<h3 id="menu-de-boot">Menú de arranque del computador instalado</h3>
+<p>El computador instalado en el disco abre un menú de arranque. El menú muestra Maratona Linux y, al lado de otro sistema, Windows y cada Linux. <strong>Limpiar la home</strong> y <strong>modo live</strong> quedan dentro de la entrada <strong>opções avançadas (advanced options)</strong>.</p>
+<p>El menú del computador instalado no tiene la opción de quitar NutellaBoot: un alumno podía quitarlo sin querer. Para quitarlo, encienda el computador con el pendrive de la sala, elija <strong>Remover o NutellaBoot deste computador</strong> y escriba YES. Antes de la pregunta, la pantalla muestra lo que se va a borrar. En un computador instalado en el disco entero, en modo UEFI, el pendrive puede abrir el menú del disco, que no tiene la opción de quitar NutellaBoot. Eso ocurre cuando el firmware encuentra el disco antes que el pendrive.</p>
+<p>En el configureitor, la línea <strong>Menú de arranque del computador instalado en el disco</strong> abre dos campos:</p>
+<figure><img src="../fig/es/menu-de-boot.webp" alt="La línea del menú de arranque abierta en el configureitor"><figcaption>La línea con el resumen de lo que vale (1), lo que el menú inicia solo (2) y el tiempo del menú (3).</figcaption></figure>
+<table>
+  <tr><th>Lo que el menú de arranque inicia solo</th><th>Lo que pasa</th></tr>
+  <tr><td>Maratona Linux</td><td>El estándar. Todo arranque inicia Maratona Linux.</td></tr>
+  <tr><td>El último sistema elegido en el menú</td><td>Para laboratorio compartido. Después de que los alumnos eligen Maratona Linux una vez, todo reinicio vuelve a él, incluso el reinicio desde la consola. Cuando alguien elige Windows, el laboratorio vuelve a iniciar Windows.</td></tr>
+  <tr><td>El otro sistema (Windows o Linux)</td><td>Inicia Windows; sin Windows, el primer Linux del menú. Maratona Linux solo inicia cuando alguien lo elige. El reinicio desde la consola y la actualización automática vuelven al otro sistema.</td></tr>
+</table>
+<table>
+  <tr><th>Tiempo del menú de arranque</th><th>Lo que pasa</th></tr>
+  <tr><td>10, 30 o 60 segundos</td><td>Cuánto tiempo espera el menú antes de iniciar el sistema. El estándar es 10 segundos.</td></tr>
+  <tr><td>Esperar la elección (sin cuenta regresiva)</td><td>La máquina se detiene en el menú en cada arranque, incluso en el reinicio desde la consola y en la actualización automática. Alguien tiene que elegir el sistema frente a la máquina.</td></tr>
+</table>
+<p>Cada máquina recibe el cambio cuando arranca Maratona Linux, y el menú lo usa en el arranque siguiente. El primer arranque después de la instalación siempre es el de Maratona Linux. En el computador instalado en todo el disco solo hay Maratona Linux: vale solo el tiempo. El pendrive sigue con el menú de siempre y 10 segundos.</p>
+<p>El computador instalado antes de diciembre de 2026 tiene el menú antiguo, con la opción de quitar NutellaBoot. Para cambiar el menú de un computador instalado al lado de otro sistema, use de nuevo el pendrive de instalación con <strong>INSTALAR ao lado do Windows ou Linux</strong>. Esto no borra nada.</p>
 </section>
 
 <section id="hotconfig">

@@ -50,6 +50,8 @@ nb3_mountroot() {
     nb_phase "SYSTEM - downloading and mounting the system layers"
     mount_layers
     nb_prune_storage
+    # o menu.cfg do computador instalado, quando o configureitor mudou
+    nb_menu_boot
 
     [ "$SEEDIMAGE" = t ] && seedimage
     [ -z "$noswap" ] && createandactivateswap

@@ -109,6 +109,13 @@ main.wide { max-width: 1500px; }
 
 .field.locked { opacity: 0.65; }
 
+/* campos do mesmo grupo do esquema (configureitor): uma linha que abre */
+.fgroup summary { cursor: pointer; }
+.fgroup summary .flabel { display: inline; }
+.fgroup .fgsum { color: var(--muted); font-size: 13px; margin-left: 8px; }
+.fgroup details > .field { margin-left: 18px; }
+.fgroup details > .field:last-child { border-bottom: 0; padding-bottom: 0; }
+
 .lockmark {
   font-size: 11px;
   color: var(--warn);

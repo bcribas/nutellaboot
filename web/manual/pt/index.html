@@ -139,6 +139,7 @@
   <tr><td>Monitores permitidos</td><td>Mais monitores do que isto gera um alerta.</td></tr>
   <tr><td>Tema da tela de bloqueio</td><td>A aparência da tela que cobre a máquina travada. Veja <a href="#tela-de-bloqueio">os temas</a>.</td></tr>
   <tr><td>Código da máquina na tela de bloqueio</td><td>Mostra o código e o QR que a equipe lê para vincular o time. Vale na próxima vez que a tela travar, sem reiniciar. Veja <a href="#vincular">Vincular times pelo celular</a>.</td></tr>
+  <tr><td>Menu de boot do computador instalado no disco</td><td>Uma linha que abre, com dois campos: o que o menu de boot começa sozinho e depois de quanto tempo. Vale só para o computador instalado no disco. Veja <a href="#menu-de-boot">Menu de boot do computador instalado</a>.</td></tr>
   <tr><td>Semear a imagem (P2P), Limite de semeadores</td><td>Máquinas que acabaram de baixar o sistema servem as outras. Veja <a href="#semeadores">Semeadores</a>.</td></tr>
   <tr><td>Senha para destravar a tela, Senha de root das máquinas</td><td>A senha de emergência da tela de bloqueio e a senha do <code>root</code>. Veja <a href="#senhas">Senhas</a>.</td></tr>
 </table>
@@ -203,6 +204,24 @@
 <p>O <strong>pendrive de instalação</strong> instala o boot no disco da máquina, para ela ligar sem pendrive. O menu começa no boot normal; a instalação só acontece se alguém a escolher e digitar YES.</p>
 <p class="nota">Instalar no disco inteiro apaga o disco da máquina.</p>
 <p>O espaço em disco que a máquina precisa está na página <a href="https://github.com/maratona-linux/maratona-linux/wiki/Disk-requirements">Disk requirements</a> da wiki: 30 GB livres numa partição no primeiro boot e 10 GB livres na home no início da prova.</p>
+<h3 id="menu-de-boot">Menu de boot do computador instalado</h3>
+<p>O computador instalado no disco abre um menu de boot. O menu mostra o Maratona Linux e, ao lado de outro sistema, o Windows e cada Linux. <strong>Limpar a home</strong> e <strong>modo live</strong> ficam dentro da entrada <strong>opções avançadas (advanced options)</strong>.</p>
+<p>O menu do computador instalado não tem a opção de remover o NutellaBoot: um aluno podia remover sem querer. Para remover, ligue o computador pelo pendrive da sala, escolha <strong>Remover o NutellaBoot deste computador</strong> e digite YES. Antes da pergunta, a tela mostra o que vai ser apagado. Num computador instalado no disco inteiro, em UEFI, o pendrive pode abrir o menu do disco, que não tem a opção de remover. Isso acontece quando o firmware acha o disco antes do pendrive.</p>
+<p>No configureitor, a linha <strong>Menu de boot do computador instalado no disco</strong> abre dois campos:</p>
+<figure><img src="../fig/pt/menu-de-boot.webp" alt="A linha do menu de boot aberta no configureitor"><figcaption>A linha com o resumo do que vale (1), o que o menu começa sozinho (2) e o tempo do menu (3).</figcaption></figure>
+<table>
+  <tr><th>O que o menu começa sozinho</th><th>O que acontece</th></tr>
+  <tr><td>Maratona Linux</td><td>O padrão. Todo boot começa o Maratona Linux.</td></tr>
+  <tr><td>O último sistema escolhido no menu</td><td>Para laboratório compartilhado. Depois que os alunos escolhem o Maratona Linux uma vez, todo reinício volta a ele, inclusive o reinício pelo console. Quando alguém escolhe o Windows, o laboratório volta a começar o Windows.</td></tr>
+  <tr><td>O outro sistema (Windows ou Linux)</td><td>Começa o Windows; sem Windows, o primeiro Linux do menu. O Maratona Linux só começa quando alguém o escolhe. O reinício pelo console e a atualização automática voltam para o outro sistema.</td></tr>
+</table>
+<table>
+  <tr><th>Tempo do menu de boot</th><th>O que acontece</th></tr>
+  <tr><td>10, 30 ou 60 segundos</td><td>Quanto tempo o menu espera antes de começar o sistema. O padrão é 10 segundos.</td></tr>
+  <tr><td>Esperar a escolha (sem contagem)</td><td>A máquina para no menu em todo boot, inclusive no reinício pelo console e na atualização automática. Alguém tem de escolher o sistema na frente da máquina.</td></tr>
+</table>
+<p>Cada máquina recebe a mudança quando boota o Maratona Linux, e o menu a usa no boot seguinte. O primeiro boot depois da instalação é sempre o do Maratona Linux. No computador instalado no disco inteiro só há o Maratona Linux: vale só o tempo. O pendrive continua com o menu de sempre e 10 segundos.</p>
+<p>O computador instalado antes de dezembro de 2026 tem o menu antigo, com a opção de remover. Para trocar o menu de um computador instalado ao lado de outro sistema, use de novo o pendrive de instalação com <strong>INSTALAR ao lado do Windows ou Linux</strong>. Isso não apaga nada.</p>
 </section>
 
 <section id="hotconfig">

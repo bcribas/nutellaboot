@@ -36,7 +36,10 @@ class ConfigError(ValueError):
 #
 # `options` porque sem elas o editor do console monta uma lista VAZIA e não dá
 # para escolher o padrão de um `select` — que foi o defeito relatado.
-HERDADOS_DO_PADRAO = ("sep", "hash", "options")
+#
+# `group` porque é desenho de tela, não do modelo: o campo gravado antes de o
+# grupo existir ficaria solto na lista do configureitor.
+HERDADOS_DO_PADRAO = ("sep", "hash", "options", "group")
 
 # A regra do que o cliente aguenta consumir vem SEMPRE do esquema padrão, por
 # cima do arquivo do modelo: nenhuma rota deixa um modelo escolhê-la, então o

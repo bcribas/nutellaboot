@@ -790,19 +790,24 @@ nb_inst_grava() {
     return 0
 }
 
-# O wifi.conf da sede é o que está na RAM (o do pendrive, já limpo pelo
-# bootstrap); o da imagem do servidor só tem os comentários. Sem isto a sede
-# que boota por wifi instalaria um disco sem rede nenhuma, e o primeiro boot
-# dele pararia na tela NO NETWORK. A imagem já foi conferida pelo md5: mexer
-# nesta cópia local, antes de gravá-la, é seguro.
-nb_inst_wifi_na_imagem() {
+# A p1 da imagem baixada, antes de ir para o disco. O wifi.conf da sede é o
+# que está na RAM (o do pendrive, já limpo pelo bootstrap); o da imagem do
+# servidor só tem os comentários. Sem isto a sede que boota por wifi
+# instalaria um disco sem rede nenhuma, e o primeiro boot dele pararia na tela
+# NO NETWORK. E o menu é o do computador instalado (nb_inst_grubcfg_disco),
+# não o do pendrive, com o menu.cfg da sede. A imagem já foi conferida pelo
+# md5: mexer nesta cópia local, antes de gravá-la, é seguro.
+nb_inst_prepara_imagem() {
     _iwi_w=${NB_RUN:-/run/nutellaboot}/wifi.conf
-    [ -s "$_iwi_w" ] || return 0
     mkdir -p "$NB_INST_IMGMNT"
     _iwi_l=$(losetup -o $(($2 * 512)) -f --show "$1" 2> /dev/null) || return 1
     _iwi_rc=1
     if mount -t vfat "$_iwi_l" "$NB_INST_IMGMNT" 2> /dev/null; then
-        cp "$_iwi_w" "$NB_INST_IMGMNT/wifi.conf" && _iwi_rc=0
+        if { [ ! -s "$_iwi_w" ] || cp "$_iwi_w" "$NB_INST_IMGMNT/wifi.conf"; } &&
+            nb_inst_grubcfg_disco > "$NB_INST_IMGMNT/grub.cfg" &&
+            nb_menu_grava "$NB_INST_IMGMNT"; then
+            _iwi_rc=0
+        fi
         sync
         umount "$NB_INST_IMGMNT" 2> /dev/null
     fi
@@ -839,8 +844,8 @@ nb_inst_disco() {
     nb_inst_baixa
     _iad_p1=$(nb_inst_p1 "$NB_INST_IMG")
     [ -n "$_iad_p1" ] || nb_inst_falhou "the installer file has no boot partition"
-    nb_inst_wifi_na_imagem "$NB_INST_IMG" "$_iad_p1" ||
-        nb_inst_falhou "could not put this site's wifi.conf on the disk"
+    nb_inst_prepara_imagem "$NB_INST_IMG" "$_iad_p1" ||
+        nb_inst_falhou "could not put this site's wifi.conf and boot menu in the image"
     NB_INST_TOCOU=1
     nb_inst_grava "$NB_INST_DEV/$_iad_d" "$NB_INST_IMG" "$_iad_p1" "$_iad_swap" ||
         nb_inst_falhou "writing to /dev/$_iad_d failed"
@@ -857,7 +862,8 @@ nb_inst_disco() {
             _iad_orf=$(printf 'Old firmware entries removed: %.45s.' "$NB_INST_ORFAS")
         fi
     fi
-    nb_inst_fim "The whole disk /dev/$_iad_d is now Maratona Linux." "$_iad_efi" "$_iad_orf"
+    nb_inst_fim "The whole disk /dev/$_iad_d is now Maratona Linux." "$(nb_menu_frase)" \
+        "$_iad_efi" "$_iad_orf"
 }
 
 # --- firmware (UEFI) ---
@@ -1039,9 +1045,171 @@ nb_inst_zeros() {
     return 0
 }
 
+# --- o menu de boot do computador instalado ---
+#
+# O que o menu começa sozinho e depois de quanto tempo é da sede
+# (configureitor: BOOT_MENU_DEFAULT e BOOT_MENU_TIMEOUT, que chegam aqui pelo
+# stuff). O grub.cfg instalado nunca é regravado (invariante 21): ele traz o
+# valor da instalação e lê por cima um menu.cfg de duas linhas, que a
+# instalação escreve e cada boot do Maratona Linux regrava quando o valor
+# muda (nb_menu_boot). Fica ao lado do kernel, onde a autoatualização já
+# escreve: nutellaboot/boot/ ao lado de outro sistema, a NB3CFG no disco
+# inteiro. A ESP não é tocada de novo.
+#
+# "O último escolhido" é o `savedefault` de sempre do GRUB: a escolha vai para
+# um grubenv na pasta da ESP, que o próprio GRUB regrava no lugar (save_env) e
+# que só a instalação cria. O GRUB de BIOS do disco inteiro não tem o loadenv,
+# e lá só há o Maratona Linux: o menu do disco inteiro não usa grubenv.
+
+# maratona | ultimo | outro; o que não for um destes (servidor de antes do
+# campo) é o de sempre
+nb_menu_comeca() {
+    case "${BOOT_MENU_DEFAULT:-}" in
+        ultimo | outro) printf '%s' "$BOOT_MENU_DEFAULT" ;;
+        *) printf maratona ;;
+    esac
+}
+
+# O timeout do GRUB: os segundos, ou -1 para esperar a escolha.
+nb_menu_tempo() {
+    case "${BOOT_MENU_TIMEOUT:-}" in
+        30 | 60) printf '%s' "$BOOT_MENU_TIMEOUT" ;;
+        espera) printf '%s' -1 ;;
+        *) printf 10 ;;
+    esac
+}
+
+# O menu.cfg. O GRUB executa este arquivo: o que vai nele sai dos dois `case`
+# acima, nunca do valor cru.
+nb_menu_cfg() {
+    printf '# Gerado pelo Maratona Linux com o configureitor (BOOT_MENU_DEFAULT e\n'
+    printf '# BOOT_MENU_TIMEOUT). Apagar volta ao valor da instalação.\n'
+    printf 'set nb3_comeca=%s\n' "$(nb_menu_comeca)"
+    printf 'set timeout=%s\n' "$(nb_menu_tempo)"
+}
+
+# Grava o menu.cfg em $1 só quando muda, com `.new` e `mv`.
+nb_menu_grava() {
+    _img_novo=$(nb_menu_cfg)
+    [ "$(cat "$1/menu.cfg" 2> /dev/null)" = "$_img_novo" ] && return 0
+    printf '%s\n' "$_img_novo" > "$1/menu.cfg.new" &&
+        mv -f "$1/menu.cfg.new" "$1/menu.cfg"
+}
+
+# A frase da tela DONE (as da pergunta já usam as 25 linhas). $1 o nome do
+# outro sistema (vazio: não há)
+nb_menu_frase() {
+    case "$(nb_menu_comeca)" in
+        ultimo) _imf_s="the last system chosen" ;;
+        outro) _imf_s=${1:-Maratona Linux} ;;
+        *) _imf_s="Maratona Linux" ;;
+    esac
+    _imf_t=$(nb_menu_tempo)
+    if [ "$_imf_t" = -1 ]; then
+        printf 'The boot menu waits for a choice (%s is selected).' "$_imf_s"
+    else
+        printf 'The boot menu starts %s after %s seconds.' "$_imf_s" "$_imf_t"
+    fi
+}
+
+# O bloco de ambiente do GRUB (o formato do grub-editenv): 1024 bytes, o
+# cabeçalho, uma variável por linha e '#' até o fim. O save_env do GRUB só
+# regrava os blocos que o arquivo já ocupa; não cria nem aumenta.
+# $1 o arquivo; depois, linhas "nome=valor"
+nb_inst_grubenv() {
+    _ige_f=$1
+    shift
+    {
+        printf '# GRUB Environment Block\n'
+        for _ige_l in "$@"; do
+            printf '%s\n' "$_ige_l"
+        done
+    } > "$_ige_f" || return 1
+    _ige_t=$(stat -c %s "$_ige_f") || return 1
+    [ "$_ige_t" -le 1024 ] || return 1
+    nb_inst_zeros $((1024 - _ige_t)) | tr '\000' '#' >> "$_ige_f"
+}
+
+# O id da entrada do "outro sistema": o Windows; sem ele, o primeiro Linux do
+# menu. Vazio quando não há outro. $1 = 1 com o Windows, $2 o arquivo do
+# nb_inst_sistemas
+nb_inst_id_outro() {
+    if [ "$1" = 1 ]; then
+        printf windows
+    elif [ -s "${2:-}" ]; then
+        awk 'NR == 1 {printf "os-%s", $1}' "$2"
+    fi
+}
+
+# O nome do mesmo sistema, para as telas.
+nb_inst_nome_outro() {
+    if [ "$1" = 1 ]; then
+        printf Windows
+    elif [ -s "${2:-}" ]; then
+        awk 'NR == 1 {printf "%s", $1}' "$2"
+    fi
+}
+
+# Cada boot do computador instalado regrava o menu.cfg quando o configureitor
+# mudou; o GRUB o lê no boot seguinte. Depois do mount_layers: ao lado de
+# outro sistema, o disco do sistema já está montado. No disco inteiro, a NB3CFG
+# do próprio disco é lida sem gravar (montar uma FAT para escrita já marca o
+# setor de boot), e só se o valor mudou é montada para escrita, e só se o
+# grub.cfg dela é o que lê o menu.cfg (um disco instalado antes disto tem o
+# menu do pendrive). Falha aqui é aviso: o menu fica como estava.
+nb_menu_boot() {
+    case "$(nb_boot_origem)" in
+        lado)
+            [ -d "$STORAGEDIR/boot" ] || return 0
+            nb_menu_grava "$STORAGEDIR/boot" ||
+                nb_warn "could not save the boot menu settings on the disk"
+            ;;
+        disco)
+            _imb_dev=$(nb_usb_device) || return 0
+            mkdir -p "$NB_USB_MNT"
+            mount -t vfat -o ro "$_imb_dev" "$NB_USB_MNT" 2> /dev/null || return 0
+            _imb_muda=
+            if grep -q 'menu\.cfg' "$NB_USB_MNT/grub.cfg" 2> /dev/null &&
+                [ "$(cat "$NB_USB_MNT/menu.cfg" 2> /dev/null)" != "$(nb_menu_cfg)" ]; then
+                _imb_muda=1
+            fi
+            umount "$NB_USB_MNT" 2> /dev/null
+            [ -n "$_imb_muda" ] || return 0
+            if mount -t vfat "$_imb_dev" "$NB_USB_MNT" 2> /dev/null; then
+                nb_menu_grava "$NB_USB_MNT" ||
+                    nb_warn "could not save the boot menu settings on the disk"
+                sync
+                umount "$NB_USB_MNT" 2> /dev/null
+            else
+                nb_warn "could not save the boot menu settings on the disk"
+            fi
+            ;;
+    esac
+    return 0
+}
+
+# O cabeçalho comum dos dois menus instalados: o padrão de hoje (o Maratona
+# Linux, 10 s), o valor da instalação e, por cima, o menu.cfg. $1 o caminho do
+# menu.cfg no GRUB
+nb_inst_grubcfg_tempo() {
+    cat << EOF
+# O que começa sozinho e depois de quanto tempo (configureitor, BOOT_MENU_*):
+# o valor da instalação e, por cima, o que o boot do Maratona Linux regravou
+set nb3_comeca=$(nb_menu_comeca)
+set timeout=$(nb_menu_tempo)
+if [ -f "$1" ]; then
+	source "$1"
+fi
+EOF
+}
+
 # O menu da ESP. A linha do kernel é a do pendrive (nb3-genusb, CMDLINE_BASE;
 # há teste que confere as duas); o conf, o wifi.conf e o marcador vão para o
-# initrd no nb3conf.cpio.
+# initrd no nb3conf.cpio. As entradas têm id: a escolhida por padrão é
+# apontada pelo id, porque o Windows e os Linux só entram quando existem. A
+# remoção não está aqui: só pelo pendrive (30-storage.sh), onde quem está na
+# frente é o técnico e ainda digita YES. O submenu só enxerga variável
+# exportada (o GRUB abre um contexto novo).
 # $1 UUID da partição do sistema, $2 = 1 quando a ESP tem o Windows, $3 o
 # arquivo do nb_inst_sistemas (os outros sistemas, um item cada)
 nb_inst_grubcfg_lado() {
@@ -1053,13 +1221,14 @@ nb_inst_grubcfg_lado() {
 # Linux ao lado de outro sistema. O GRUB e este menu moram na pasta EFI/nutellaboot
 # da ESP; o kernel e o initrd, em nutellaboot/boot/ na partição do sistema.
 set timeout=10
-set default=0
+set default=maratona
 insmod part_gpt
 insmod part_msdos
 insmod fat
 insmod ntfs
 insmod ext2
 insmod chain
+insmod loadenv
 # esta pasta, pelo marcador: o \$cmdpath de uma imagem standalone chega vazio
 set nb3espdev=""
 search --no-floppy --file --set=nb3espdev /EFI/nutellaboot/nb3-disco
@@ -1076,23 +1245,54 @@ EOF
 if [ -z "\$nb3stor" ]; then
 	search --no-floppy --file --set=nb3stor /nutellaboot/boot/nb3-disco
 fi
+EOF
+    # shellcheck disable=SC2016
+    nb_inst_grubcfg_tempo '($nb3stor)/nutellaboot/boot/menu.cfg'
+    cat << EOF
+if [ "\$nb3_comeca" = outro ]; then
+	set default="$(nb_inst_id_outro "$2" "$3")"
+	if [ -z "\$default" ]; then
+		set default=maratona
+	fi
+fi
+if [ -f "\$nb3esp/grubenv" ]; then
+	if [ "\$nb3_comeca" = ultimo ]; then
+		load_env -f "\$nb3esp/grubenv" saved_entry
+		if [ -n "\$saved_entry" ]; then
+			set default="\$saved_entry"
+		fi
+	fi
+	# uma vez só: a instalação pede o Maratona Linux no primeiro boot, que
+	# baixa o sistema, seja qual for o padrão
+	load_env -f "\$nb3esp/grubenv" next_entry
+	if [ -n "\$next_entry" ]; then
+		set default="\$next_entry"
+		set next_entry=
+		save_env -f "\$nb3esp/grubenv" next_entry
+	fi
+fi
+export nb3esp nb3stor nb3_comeca NB_SITE_NAME IMAGEROOT
 
-menuentry "Maratona Linux — \$NB_SITE_NAME (\$IMAGEROOT)" {
+# a entrada escolhida vira o padrão, quando a sede quer "o último escolhido"
+function nb3_lembra {
+	if [ "\$nb3_comeca" = ultimo ]; then
+		if [ -f "\$nb3esp/grubenv" ]; then
+			set saved_entry="\$1"
+			save_env -f "\$nb3esp/grubenv" saved_entry
+		fi
+	fi
+}
+
+menuentry "Maratona Linux — \$NB_SITE_NAME (\$IMAGEROOT)" --id maratona {
+	nb3_lembra maratona
 	linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base persistenthome=y
-	initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
-}
-menuentry "Maratona Linux — limpar a home (clean home)" {
-	linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base persistenthome=y cleanhome=y
-	initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
-}
-menuentry "Maratona Linux — modo live (sem home persistente)" {
-	linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base persistenthome=n
 	initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
 }
 EOF
     if [ "$2" = 1 ]; then
         cat << 'EOF'
-menuentry "Windows" {
+menuentry "Windows" --id windows {
+	nb3_lembra windows
 	search --no-floppy --file --set=nb3win /EFI/Microsoft/Boot/bootmgfw.efi
 	chainloader ($nb3win)/EFI/Microsoft/Boot/bootmgfw.efi
 }
@@ -1101,17 +1301,76 @@ EOF
     if [ -s "${3:-}" ]; then
         while read -r _igl_n _igl_c; do
             cat << EOF
-menuentry "$_igl_n" {
+menuentry "$_igl_n" --id os-$_igl_n {
+	nb3_lembra os-$_igl_n
 	search --no-floppy --file --set=nb3os $_igl_c
 	chainloader (\$nb3os)$_igl_c
 }
 EOF
         done < "$3"
     fi
+    # as que só se usam de vez em quando, e que um aluno não deve escolher sem
+    # querer; escolhidas, o padrão volta a ser o Maratona Linux normal, ou a
+    # limpeza se repetiria em todo boot
     cat << EOF
-menuentry "Remover o NutellaBoot deste computador (o sistema de antes volta a ser o padrão)" {
-	linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base factoryreset=y
-	initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
+submenu "Maratona Linux — opções avançadas (advanced options)" --id avancadas {
+	menuentry "Maratona Linux — limpar a home (clean home)" --id limpar {
+		nb3_lembra maratona
+		linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base persistenthome=y cleanhome=y
+		initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
+	}
+	menuentry "Maratona Linux — modo live (sem home persistente)" --id live {
+		nb3_lembra maratona
+		linux (\$nb3stor)/nutellaboot/boot/vmlinuz $_igl_base persistenthome=n
+		initrd (\$nb3stor)/nutellaboot/boot/initrd.img $_igl_extra
+	}
+}
+EOF
+}
+
+# O menu da NB3CFG do disco inteiro, no lugar do menu do pendrive que veio na
+# imagem da sede: o mesmo boot (a linha do kernel e o `nb3cfg=` da partição
+# de onde o menu foi lido), sem o Remover, com as opções de vez em quando num
+# submenu e o tempo da sede. Só comandos que o GRUB de BIOS do pendrive
+# carrega (nb3-genusb): nada de loadenv.
+nb_inst_grubcfg_disco() {
+    _igd_base="boot=nutellaboot noresume pcie_aspm=off net.ifnames=0 IMAGEROOT=$IMAGEROOT NB_SERVER=$NB_SERVER"
+    cat << EOF
+# Gerado pelo instalador do NutellaBoot (client/stuff/27-install.sh): Maratona
+# Linux no disco inteiro. Esta partição é a imagem do pendrive da sede; o
+# kernel e o initrd, aqui, se atualizam sozinhos, e este menu não.
+set timeout=10
+set default=maratona
+if [ -f /nutellaboot.conf ]; then
+	source /nutellaboot.conf
+fi
+set nb3_sede=""
+if [ -n "\$IMAGEROOT" ]; then
+	set nb3_sede=" — \$IMAGEROOT"
+	if [ -n "\$NB_SITE_NAME" ]; then
+		set nb3_sede=" — \$NB_SITE_NAME (\$IMAGEROOT)"
+	fi
+fi
+set nb3uuid=""
+probe --set=nb3uuid --fs-uuid "\$root"
+EOF
+    nb_inst_grubcfg_tempo /menu.cfg
+    cat << EOF
+export nb3_sede nb3uuid
+
+menuentry "Maratona Linux\$nb3_sede" --id maratona {
+	linux /vmlinuz $_igd_base persistenthome=y nb3cfg=\$nb3uuid
+	initrd /initrd.img
+}
+submenu "Maratona Linux — opções avançadas (advanced options)" --id avancadas {
+	menuentry "Maratona Linux\$nb3_sede — limpar a home (clean home)" --id limpar {
+		linux /vmlinuz $_igd_base persistenthome=y cleanhome=y nb3cfg=\$nb3uuid
+		initrd /initrd.img
+	}
+	menuentry "Maratona Linux\$nb3_sede — modo live (sem home persistente)" --id live {
+		linux /vmlinuz $_igd_base persistenthome=n nb3cfg=\$nb3uuid
+		initrd /initrd.img
+	}
 }
 EOF
 }
@@ -1323,6 +1582,12 @@ nb_inst_lado() {
     nb_inst_grubcfg_lado "$(blkid -o value -s UUID "$_ila_part" 2> /dev/null)" "$_ila_win" \
         "$NB_INST_TMP/sistemas" > "$_ila_dir/grub.cfg" ||
         nb_inst_falhou "could not write to the EFI system partition"
+    # o primeiro boot é o do Maratona Linux, que baixa o sistema, seja qual
+    # for o padrão da sede; uma instalação anterior perde a última escolha
+    nb_inst_grubenv "$_ila_dir/grubenv" next_entry=maratona ||
+        nb_warn "could not write the boot menu state (grubenv): the menu ignores it"
+    nb_menu_grava "$STORAGEDIR/boot" ||
+        nb_warn "could not save the boot menu settings: the menu uses the ones above"
     sync
     umount "$NB_INST_IMGMNT" 2> /dev/null
     losetup -d "$_ila_loop" 2> /dev/null
@@ -1334,17 +1599,22 @@ nb_inst_lado() {
     nb_inst_efi_entrada "$NB_INST_DEV/$_ila_disco" "$_ila_num" '\EFI\nutellaboot\grubx64.efi' ||
         nb_inst_falhou "the firmware refused the boot entry"
     nb_inst_fim "$(nb_inst_frase_menu "$_ila_win" "$NB_INST_TMP/sistemas")" \
+        "$(nb_menu_frase "$(nb_inst_nome_outro "$_ila_win" "$NB_INST_TMP/sistemas")")" \
         "The firmware got a boot entry named '$NB_INST_LABEL', now the first."
 }
 
 # Desfaz o modo `lado` no factory reset: a entrada do firmware e
 # \EFI\nutellaboot\. O nutellaboot/, com o par, o nutella_findblock já apagou.
+# Roda também pelo pendrive: sem isto a entrada e o GRUB da ESP ficavam, em
+# primeiro no firmware, chamando um kernel apagado. NB_INST_DESFEZ fica 1
+# quando alguma das duas coisas existia.
 nb_inst_desinstala() {
+    NB_INST_DESFEZ=
     if [ -d "$NB_INST_EFI" ]; then
         _ide_m=
         nb_inst_efivars && _ide_m=1
         for _ide_n in $(nb_inst_efi_nossas); do
-            efibootmgr -q -b "$_ide_n" -B > /dev/null 2>&1
+            efibootmgr -q -b "$_ide_n" -B > /dev/null 2>&1 && NB_INST_DESFEZ=1
         done
         [ -n "$_ide_m" ] && umount "$NB_INST_EFI/efivars" 2> /dev/null
     fi
@@ -1354,21 +1624,37 @@ nb_inst_desinstala() {
         if [ -d "$NB_INST_ESPMNT/EFI/nutellaboot" ]; then
             nb_warn "removing the Maratona Linux boot loader from $_ide_b"
             rm -rf "$NB_INST_ESPMNT/EFI/nutellaboot"
+            NB_INST_DESFEZ=1
         fi
         sync
         umount "$NB_INST_ESPMNT" 2> /dev/null
     done
+    return 0
+}
+
+# As ESPs com a pasta do Maratona Linux, só lendo: para a pergunta do
+# factory reset dizer o que vai sair.
+nb_inst_esps_nossas() {
+    mkdir -p "$NB_INST_ESPMNT"
+    for _iez_b in $(nb_inst_esps); do
+        mount -t vfat -o ro "$NB_INST_DEV/$_iez_b" "$NB_INST_ESPMNT" 2> /dev/null || continue
+        [ -d "$NB_INST_ESPMNT/EFI/nutellaboot" ] && printf '%s\n' "$_iez_b"
+        umount "$NB_INST_ESPMNT" 2> /dev/null
+    done
+    return 0
 }
 
 # --- fim ---
 
-# $1 o que foi feito; $2 e $3, linhas a mais, só se tiverem texto
+# $1 o que foi feito; $2 a $4, linhas a mais, só se tiverem texto
 nb_inst_fim() {
     _ifi_2=${2:-}
     _ifi_3=${3:-}
+    _ifi_4=${4:-}
     set -- "$1"
     [ -n "$_ifi_2" ] && set -- "$@" "$_ifi_2"
     [ -n "$_ifi_3" ] && set -- "$@" "$_ifi_3"
+    [ -n "$_ifi_4" ] && set -- "$@" "$_ifi_4"
     nb_screen "DONE" \
         "!Maratona Linux was installed on this computer." \
         "" \

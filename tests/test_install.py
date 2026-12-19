@@ -145,6 +145,9 @@ class Maquina:
         for d in (self.bin, self.sys / "block", self.sys / "class", self.dev, self.conteudo,
                   self.blkid, self.efi / "efivars", self.servidor, self.respostas, self.run):
             d.mkdir(parents=True)
+        # a p1 da imagem baixada, como o loop dela montado a mostra: o
+        # instalador do disco inteiro põe ali o wifi.conf e o menu
+        (self.conteudo / "loop7").mkdir()
         (tmp / "mounts").write_text("")
         for nome, corpo in (
             ("losetup", 'echo "losetup $*" >> "$ACOES"\ncase "$1" in -d) exit 0 ;; esac\necho /dev/loop7\n'),
@@ -922,9 +925,23 @@ def test_instala_ao_lado_do_windows(maq, tmp_path):
     assert "chainloader ($nb3win)/EFI/Microsoft/Boot/bootmgfw.efi" in cfg
     assert "IMAGEROOT=sala1 NB_SERVER=https://s" in cfg
     assert "nb3b_abc" not in cfg, "a chave de boot não vai na linha do kernel"
-    # o Maratona é o padrão (a primeira entrada), com 10 s para escolher
-    assert "set default=0" in cfg and "set timeout=10" in cfg
+    # o Maratona é o padrão, pelo id, com 10 s para escolher
+    assert "set default=maratona" in cfg and "set timeout=10" in cfg
     assert cfg.index("menuentry \"Maratona Linux") < cfg.index('menuentry "Windows"')
+    # a remoção é só pelo pendrive; limpar a home e o modo live, no submenu
+    assert "factoryreset" not in cfg and "Remover" not in cfg
+    avancadas = cfg.index('submenu "Maratona Linux — opções avançadas (advanced options)"')
+    assert cfg.index("cleanhome=y") > avancadas and cfg.index("persistenthome=n") > avancadas
+    # o primeiro boot é o do Maratona Linux, uma vez só, pelo grubenv que só a
+    # instalação cria (o save_env do GRUB não cria nem aumenta o arquivo)
+    env = (nosso / "grubenv").read_bytes()
+    assert len(env) == 1024 and env.startswith(b"# GRUB Environment Block\nnext_entry=maratona\n")
+    assert env.rstrip(b"#").endswith(b"\n")
+    # e o menu.cfg da sede ao lado do kernel, que o boot regrava
+    assert (sistema / "nutellaboot" / "boot" / "menu.cfg").read_text().splitlines()[-2:] == [
+        "set nb3_comeca=maratona", "set timeout=10"]
+    assert 'source "($nb3stor)/nutellaboot/boot/menu.cfg"' in cfg
+    assert "The boot menu starts Maratona Linux after 10 seconds." in r.stdout
 
     acoes = maq.acoes_texto()
     assert f"efibootmgr -q -c -d {maq.dev}/sda -p 1 -L Maratona Linux -l \\EFI\\nutellaboot\\grubx64.efi" in acoes
@@ -973,21 +990,21 @@ def test_ao_lado_poe_os_outros_sistemas_no_menu(maq, tmp_path):
     # na CONFIRM e na DONE
     assert r.stdout.count("The Maratona boot menu also starts: Windows, fedora, ubuntu.") == 2, r.stdout
     cfg = (esp / "EFI" / "nutellaboot" / "grub.cfg").read_text()
-    assert 'menuentry "ubuntu" {' in cfg
+    assert 'menuentry "ubuntu" --id os-ubuntu {' in cfg
     assert "search --no-floppy --file --set=nb3os /EFI/ubuntu/shimx64.efi" in cfg
     assert "chainloader ($nb3os)/EFI/ubuntu/shimx64.efi" in cfg
     assert "chainloader ($nb3os)/EFI/fedora/grubx64.efi" in cfg
     assert "HP" not in cfg and "estranho" not in cfg and "/EFI/Boot/" not in cfg
-    # Maratona, Windows, os outros, e o Remover por último
+    # Maratona, Windows, os outros, e as opções avançadas por último
     ordem = [cfg.index(x) for x in ('menuentry "Maratona Linux', 'menuentry "Windows"',
-                                    'menuentry "fedora"', 'menuentry "ubuntu"', 'menuentry "Remover')]
+                                    'menuentry "fedora"', 'menuentry "ubuntu"', 'submenu "Maratona')]
     assert ordem == sorted(ordem), cfg
     # nada das outras pastas mudou
     assert (esp / "EFI" / "ubuntu" / "shimx64.efi").read_bytes() == b"efi"
 
 
 def test_ao_lado_de_um_linux_sozinho(maq, tmp_path):
-    """Sem Windows: o menu chama o Linux, e o Remover não promete o Windows."""
+    """Sem Windows: o menu chama o Linux, e "o outro sistema" é ele."""
     esp, sistema = _maquina_com_windows(maq, tmp_path, com_windows=False)
     (esp / "EFI" / "debian").mkdir(parents=True)
     (esp / "EFI" / "debian" / "grubx64.efi").write_bytes(b"efi")
@@ -997,7 +1014,7 @@ def test_ao_lado_de_um_linux_sozinho(maq, tmp_path):
     assert "The Maratona boot menu also starts: debian." in r.stdout
     cfg = (esp / "EFI" / "nutellaboot" / "grub.cfg").read_text()
     assert 'menuentry "Windows"' not in cfg and 'menuentry "debian"' in cfg
-    assert "Windows" not in cfg.split('menuentry "Remover')[1].split("\n")[0]
+    assert 'set default="os-debian"' in cfg
 
 
 def test_sem_outro_sistema_a_tela_manda_ao_firmware(maq):
@@ -1085,11 +1102,352 @@ def test_factory_reset_ao_lado_desinstala(maq, tmp_path):
     (esp / "EFI" / "nutellaboot").mkdir()
     r = maq.roda(
         'NB_DISKBOOT=1; factoryreset=y; BLOCKROOT=x; STORAGEDIR=x/nutellaboot; '
-        "nutella_findblock() { :; }; runpremountconfigs; echo NAO"
+        "nutella_findblock() { :; }; runpremountconfigs; echo NAO",
+        NB_RESET_DEVS="",
     )
     assert "the next boot starts the system" in r.stdout, r.stdout
     assert not (esp / "EFI" / "nutellaboot").exists()
     assert "NAO" not in r.stdout
+
+
+# --- o menu do computador instalado: o que começa sozinho e quando ---
+
+
+def _cfg_lado(maq, windows="1", sistemas="", **env):
+    r = maq.roda(f'nb_inst_grubcfg_lado "1A2B" "{windows}" "{sistemas}"', **env)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+@pytest.mark.parametrize("comeca,tempo,nb3_comeca,timeout", [
+    ("", "", "maratona", "10"),
+    ("maratona", "10", "maratona", "10"),
+    ("ultimo", "30", "ultimo", "30"),
+    ("outro", "60", "outro", "60"),
+    ("outro", "espera", "outro", "-1"),
+    # o GRUB executa o menu.cfg: valor fora da lista vale o padrão, nunca vai cru
+    ("x; reboot", "10\nreboot", "maratona", "10"),
+])
+def test_o_menu_cfg_so_leva_os_valores_da_lista(maq, comeca, tempo, nb3_comeca, timeout):
+    r = maq.roda("nb_menu_cfg", BOOT_MENU_DEFAULT=comeca, BOOT_MENU_TIMEOUT=tempo)
+    linhas = [l for l in r.stdout.splitlines() if not l.startswith("#")]
+    assert linhas == [f"set nb3_comeca={nb3_comeca}", f"set timeout={timeout}"], r.stdout
+
+
+@pytest.mark.parametrize("windows,sistemas,outro", [("1", "", "windows"), ("", "sis", "os-debian"), ("", "", "")])
+def test_o_outro_sistema_e_o_windows_senao_o_primeiro_linux(maq, windows, sistemas, outro):
+    (maq.tmp / "sis").write_text("debian /EFI/debian/grubx64.efi\nfedora /EFI/fedora/grubx64.efi\n")
+    cfg = _cfg_lado(maq, windows, sistemas)
+    assert f'set default="{outro}"' in cfg
+    # sem outro sistema, "o outro" é o Maratona
+    assert 'if [ -z "$default" ]; then\n\t\tset default=maratona' in cfg
+
+
+def test_o_menu_da_esp_le_o_menu_cfg_e_o_grubenv(maq):
+    cfg = _cfg_lado(maq, BOOT_MENU_DEFAULT="ultimo", BOOT_MENU_TIMEOUT="30")
+    # o valor da instalação, e por cima o menu.cfg que o boot regrava
+    assert cfg.index("set nb3_comeca=ultimo") < cfg.index('source "($nb3stor)/nutellaboot/boot/menu.cfg"')
+    assert cfg.index("set timeout=30") < cfg.index('source "($nb3stor)/nutellaboot/boot/menu.cfg"')
+    # o último escolhido vem do grubenv, e a próxima vez (a da instalação) por cima
+    assert cfg.index('load_env -f "$nb3esp/grubenv" saved_entry') < cfg.index(
+        'load_env -f "$nb3esp/grubenv" next_entry')
+    assert 'save_env -f "$nb3esp/grubenv" next_entry' in cfg
+    assert "insmod loadenv" in cfg
+    # cada entrada que começa um sistema lembra qual foi; as avançadas
+    # lembram o Maratona normal, ou a limpeza se repetiria em todo boot
+    for id_ in ("maratona", "windows"):
+        bloco = cfg.split(f"--id {id_} {{")[1].split("}")[0]
+        assert f"nb3_lembra {id_}" in bloco
+    for id_ in ("limpar", "live"):
+        bloco = cfg.split(f"--id {id_} {{")[1].split("}")[0]
+        assert "nb3_lembra maratona" in bloco
+    # o submenu abre um contexto novo do GRUB: o que as entradas dele usam é exportado
+    assert "export nb3esp nb3stor nb3_comeca NB_SITE_NAME IMAGEROOT" in cfg
+
+
+def test_o_menu_da_esp_e_grub_valido_em_toda_opcao(maq):
+    check = shutil.which("grub2-script-check") or shutil.which("grub-script-check")
+    if not check:
+        pytest.skip("sem grub-script-check")
+    (maq.tmp / "sis").write_text("ubuntu /EFI/ubuntu/shimx64.efi\n")
+    for comeca in ("maratona", "ultimo", "outro"):
+        for tempo in ("10", "espera"):
+            for windows, sis in (("1", "sis"), ("", "")):
+                cfg = maq.tmp / "cfg"
+                cfg.write_text(_cfg_lado(maq, windows, sis, BOOT_MENU_DEFAULT=comeca, BOOT_MENU_TIMEOUT=tempo))
+                p = subprocess.run([check, str(cfg)], capture_output=True, text=True)
+                assert p.returncode == 0, p.stderr + cfg.read_text()
+
+
+def test_o_grubenv_tem_1024_bytes(maq):
+    r = maq.roda('nb_inst_grubenv env a=1 b=2; echo "SAIU=$?"')
+    assert "SAIU=0" in r.stdout, r.stdout + r.stderr
+    env = (maq.tmp / "env").read_bytes()
+    assert len(env) == 1024
+    corpo = b"# GRUB Environment Block\na=1\nb=2\n"
+    assert env == corpo + b"#" * (1024 - len(corpo))
+
+
+def test_o_menu_cfg_so_e_regravado_quando_muda(maq):
+    d = maq.tmp / "boot"
+    d.mkdir()
+    r = maq.roda(f'nb_menu_grava "{d}"; echo "SAIU=$?"', BOOT_MENU_TIMEOUT="30")
+    assert "SAIU=0" in r.stdout
+    antes = (d / "menu.cfg").stat()
+    r = maq.roda(f'nb_menu_grava "{d}"; echo "SAIU=$?"', BOOT_MENU_TIMEOUT="30")
+    assert "SAIU=0" in r.stdout
+    depois = (d / "menu.cfg").stat()
+    assert (antes.st_ino, antes.st_mtime_ns) == (depois.st_ino, depois.st_mtime_ns), "regravou sem mudar"
+    maq.roda(f'nb_menu_grava "{d}"', BOOT_MENU_TIMEOUT="espera")
+    assert "set timeout=-1" in (d / "menu.cfg").read_text()
+    assert not (d / "menu.cfg.new").exists()
+
+
+def test_o_boot_ao_lado_regrava_o_menu_cfg(maq):
+    """O configureitor mudou: o boot do Maratona Linux regrava o menu.cfg ao
+    lado do kernel, e o GRUB o lê no boot seguinte."""
+    boot = maq.tmp / "blockroot" / "nutellaboot" / "boot"
+    boot.mkdir(parents=True)
+    r = maq.roda(f'NB_DISKBOOT=1; STORAGEDIR="{boot.parent}"; nb_menu_boot; echo FIM',
+                 BOOT_MENU_DEFAULT="ultimo", BOOT_MENU_TIMEOUT="60")
+    assert "FIM" in r.stdout, r.stderr
+    assert (boot / "menu.cfg").read_text().splitlines()[-2:] == ["set nb3_comeca=ultimo", "set timeout=60"]
+
+
+def _nb3cfg_do_disco(maq, grub_cfg, menu_cfg=None):
+    maq.disco("sda", 256 * 1024 * MiB, partes=[("sda1", 800 * MiB, {})])
+    p1 = maq.conteudo / "sda1"
+    p1.mkdir()
+    (p1 / "grub.cfg").write_text(grub_cfg)
+    if menu_cfg is not None:
+        (p1 / "menu.cfg").write_text(menu_cfg)
+    return p1
+
+
+def test_o_boot_do_disco_inteiro_regrava_o_menu_cfg(maq):
+    r0 = maq.roda("nb_inst_grubcfg_disco")
+    p1 = _nb3cfg_do_disco(maq, r0.stdout)
+    script = 'NB_CFG_DEV="$NB_INST_DEV/sda1"; nb_menu_boot; echo FIM'
+    r = maq.roda(script, BOOT_MENU_TIMEOUT="espera", NB_USB_MNT=maq.tmp / "usbmnt")
+    assert "FIM" in r.stdout, r.stderr
+    assert "set timeout=-1" in (p1 / "menu.cfg").read_text()
+    # lê sem gravar; monta para escrita só porque mudou
+    montagens = [l for l in maq.acoes_texto().splitlines() if l.startswith("mount")]
+    assert montagens[0].startswith("mount -t vfat -o ro ") and len(montagens) == 2
+    # de novo, igual: só a leitura (montar a FAT para escrita já marca o setor de boot)
+    maq.acoes.unlink()
+    r = maq.roda(script, BOOT_MENU_TIMEOUT="espera", NB_USB_MNT=maq.tmp / "usbmnt")
+    montagens = [l for l in maq.acoes_texto().splitlines() if l.startswith("mount")]
+    assert len(montagens) == 1 and " -o ro " in montagens[0]
+
+
+def test_o_boot_do_disco_instalado_antes_nao_ganha_menu_cfg(maq):
+    """O disco inteiro instalado antes disto tem o menu do pendrive, que não lê
+    o menu.cfg: nada a gravar."""
+    p1 = _nb3cfg_do_disco(maq, 'menuentry "Maratona Linux" {\n\tlinux /vmlinuz\n}\n')
+    r = maq.roda('NB_CFG_DEV="$NB_INST_DEV/sda1"; nb_menu_boot; echo FIM',
+                 BOOT_MENU_TIMEOUT="30", NB_USB_MNT=maq.tmp / "usbmnt")
+    assert "FIM" in r.stdout, r.stderr
+    assert not (p1 / "menu.cfg").exists()
+
+
+def test_o_boot_do_pendrive_nao_mexe_no_menu(maq):
+    _pendrive_usb(maq)
+    r = maq.roda('NB_CFG_DEV="$NB_INST_DEV/sdb1"; nb_menu_boot; echo FIM', BOOT_MENU_TIMEOUT="30")
+    assert "FIM" in r.stdout and "mount" not in maq.acoes_texto()
+
+
+def test_o_stuff_regrava_o_menu_depois_das_camadas():
+    texto = (STUFF / "90-main.sh").read_text()
+    assert texto.index("mount_layers\n") < texto.index("nb_menu_boot") < texto.index("runpostmountconfigs\n    nb3_limpa_run")
+
+
+def test_o_menu_do_disco_inteiro(maq):
+    cfg = maq.roda("nb_inst_grubcfg_disco", BOOT_MENU_DEFAULT="ultimo", BOOT_MENU_TIMEOUT="30").stdout
+    assert "factoryreset" not in cfg and "Remover" not in cfg and "nb3install" not in cfg
+    assert "set default=maratona" in cfg and "set timeout=30" in cfg
+    assert cfg.index("set timeout=30") < cfg.index('source "/menu.cfg"')
+    assert 'probe --set=nb3uuid --fs-uuid "$root"' in cfg
+    linhas = [l for l in cfg.splitlines() if l.strip().startswith("linux ")]
+    assert len(linhas) == 3 and all("nb3cfg=$nb3uuid" in l for l in linhas)
+    assert cfg.index('submenu "Maratona Linux — opções avançadas') < cfg.index("cleanhome=y")
+    assert "export nb3_sede nb3uuid" in cfg
+
+
+def test_o_menu_do_disco_inteiro_so_usa_o_que_o_grub_de_bios_tem(maq):
+    """O GRUB de BIOS do pendrive (core.img) só tem os módulos da lista do
+    nb3-genusb: sem o loadenv, um load_env pararia o menu do disco no BIOS."""
+    import re
+
+    lista = re.search(r'"\$MKIMAGE" -O i386-pc .*?\n\s+(biosdisk[^\n]*)', GENUSB.read_text()).group(1).split()
+    # probe, source (configfile), menuentry/submenu/export (normal), linux, [ (test)
+    assert {"probe", "configfile", "normal", "linux", "test"} <= set(lista), lista
+    cfg = maq.roda("nb_inst_grubcfg_disco").stdout
+    for proibido in ("load_env", "save_env", "insmod", "function "):
+        assert proibido not in cfg, proibido
+    check = shutil.which("grub2-script-check") or shutil.which("grub-script-check")
+    if check:
+        p = subprocess.run([check], input=cfg, capture_output=True, text=True)
+        assert p.returncode == 0, p.stderr
+
+
+def test_disco_inteiro_grava_o_menu_instalado_na_imagem(maq, tmp_path):
+    fat = maq.conteudo / "loop7"
+    (fat / "grub.cfg").write_text('menuentry "Remover o NutellaBoot" {\n\tlinux /vmlinuz factoryreset=y\n}\n')
+    r, disco = _instala_disco(maq, tmp_path, BOOT_MENU_TIMEOUT="espera")
+    assert "=== DONE ===" in r.stdout, r.stdout + r.stderr
+    cfg = (fat / "grub.cfg").read_text()
+    assert "factoryreset" not in cfg and "Maratona Linux — opções avançadas" in cfg
+    assert "set timeout=-1" in (fat / "menu.cfg").read_text()
+    assert "The boot menu waits for a choice (Maratona Linux is selected)." in r.stdout
+
+
+def test_as_linhas_do_kernel_dos_menus_instalados_sao_a_do_pendrive():
+    import re
+
+    genusb = re.search(r'^CMDLINE_BASE="([^"]+)"', GENUSB.read_text(), re.M).group(1)
+    texto = (STUFF / "27-install.sh").read_text()
+    for var in ("_igl_base", "_igd_base"):
+        stuff = re.search(var + r'="([^"]+)"', texto).group(1)
+        assert stuff.startswith(genusb + " "), (var, genusb, stuff)
+
+
+def test_o_pendrive_continua_com_o_remover(tmp_path):
+    _, ler = _gera_pendrive(tmp_path, "sala1", "Sala 1")
+    assert "factoryreset=y" in ler("grub.cfg")
+
+
+# --- o factory reset: só com o YES, e pelo pendrive desfaz a instalação ao lado ---
+
+RESET = """
+BLOCKROOT="{tmp}/blockroot"
+STORAGEDIR="$BLOCKROOT/nutellaboot"
+mkdir -p "$BLOCKROOT"
+wait_for_udev() {{ :; }}
+nutella_findblock() {{ echo FINDBLOCK >> "$ACOES"; }}
+{prep}
+factoryreset=y
+runpremountconfigs
+echo NAO-VOLTA
+"""
+
+
+def _reset(maq, prep=":", **env):
+    return maq.roda(RESET.format(tmp=maq.tmp, prep=prep), NB_RESET_DEVS=f"{maq.dev}/sda2", **env)
+
+
+def _instalada_ao_lado(maq, tmp_path):
+    esp, sistema = _maquina_com_windows(maq, tmp_path)
+    (esp / "EFI" / "nutellaboot").mkdir()
+    (esp / "EFI" / "nutellaboot" / "grubx64.efi").write_bytes(b"grub")
+    (sistema / "nutellaboot" / "boot").mkdir(parents=True)
+    maq.efilista.write_text(
+        "BootOrder: 0003,0001\n"
+        "Boot0001* Windows Boot Manager\tHD(1,GPT,...)\n"
+        "Boot0003* Maratona Linux\tHD(1,GPT,...)/\\EFI\\nutellaboot\\grubx64.efi\n"
+    )
+    return esp, sistema
+
+
+def test_o_reset_pergunta_antes_e_mostra_o_que_sai(maq, tmp_path):
+    esp, sistema = _instalada_ao_lado(maq, tmp_path)
+    maq.teclado.write_text("no\n")
+    r = _reset(maq, f'NB_CFG_DEV="{_pendrive_usb(maq)}"')
+    tela = r.stdout
+    assert "=== REMOVE? ===" in tela, tela + r.stderr
+    assert f"{maq.dev}/sda2 (ntfs)" in tela and "The boot loader EFI/nutellaboot on: sda1" in tela
+    assert "the firmware boot entry 'Maratona Linux'" in tela
+    assert "Type YES and press Enter to remove" in tela
+    assert "=== STOPPED ===" in tela and "the answer was NO" in tela
+    # nada saiu: nem a varredura que apaga rodou
+    assert (esp / "EFI" / "nutellaboot" / "grubx64.efi").is_file()
+    assert (sistema / "nutellaboot").is_dir()
+    acoes = maq.acoes_texto()
+    assert "FINDBLOCK" not in acoes and "-B" not in acoes
+    assert acoes.rstrip().endswith("REBOOT")
+    # e a varredura só leu
+    assert all(" -o ro " in l for l in acoes.splitlines() if l.startswith("mount"))
+
+
+def test_o_reset_pelo_pendrive_desfaz_a_instalacao_ao_lado(maq, tmp_path):
+    """Antes só o boot do disco desinstalava: pelo pendrive a pasta da ESP e a
+    entrada do firmware ficavam, primeiro na ordem, chamando um kernel
+    apagado."""
+    esp, sistema = _instalada_ao_lado(maq, tmp_path)
+    r = _reset(maq, f'NB_CFG_DEV="{_pendrive_usb(maq)}"')
+    assert "=== REMOVE? ===" in r.stdout and "=== REMOVED ===" in r.stdout, r.stdout + r.stderr
+    assert "take the USB drive out NOW" in r.stdout and "boot loader on the disk" in r.stdout
+    assert not (esp / "EFI" / "nutellaboot").exists()
+    assert (esp / "EFI" / "Microsoft" / "Boot" / "bootmgfw.efi").is_file()
+    acoes = maq.acoes_texto()
+    assert "FINDBLOCK" in acoes and "efibootmgr -q -b 0003 -B" in acoes and "-b 0001" not in acoes
+    assert "NAO-VOLTA" not in r.stdout
+
+
+def test_o_reset_acha_o_que_o_remover_antigo_deixou(maq, tmp_path):
+    """O Remover pelo pendrive de antes de 12/2026 apagava `nutellaboot/` e
+    deixava a pasta da ESP e a entrada do firmware: isso ainda é pergunta, e
+    o YES leva os dois."""
+    esp, sistema = _instalada_ao_lado(maq, tmp_path)
+    shutil.rmtree(sistema / "nutellaboot")
+    r = _reset(maq, f'NB_CFG_DEV="{_pendrive_usb(maq)}"')
+    assert "=== REMOVE? ===" in r.stdout and "NOTHING" not in r.stdout, r.stdout + r.stderr
+    assert "The folder nutellaboot" not in r.stdout
+    assert "The boot loader EFI/nutellaboot on: sda1" in r.stdout
+    assert "take the USB drive out NOW" in r.stdout
+    assert not (esp / "EFI" / "nutellaboot").exists()
+    assert "efibootmgr -q -b 0003 -B" in maq.acoes_texto()
+
+
+def test_o_reset_pelo_pendrive_no_disco_inteiro_mantem_a_entrada(maq, tmp_path):
+    """O disco inteiro também tem a entrada "Maratona Linux" (para a p1 dele).
+    Pelo pendrive, o Remover apaga o sistema baixado e deixa a entrada: o
+    disco é do Maratona Linux, e o próximo boot baixa tudo de novo."""
+    maq.disco("sda", 256 * 1024 * MiB, partes=[
+        ("sda1", 400 * MiB, {"TYPE": "vfat", "LABEL": "NB3CFG", "PART_ENTRY_TYPE": "0xef"}),
+        ("sda2", 200 * 1024 * MiB, {"TYPE": "ext4", "LABEL": "NB3DATA"}),
+    ])
+    p1 = maq.conteudo / "sda1"
+    (p1 / "EFI" / "BOOT").mkdir(parents=True)
+    dados = maq.conteudo / "sda2"
+    (dados / "nutellaboot").mkdir(parents=True)
+    maq.efilista.write_text(
+        "BootOrder: 0004\n"
+        "Boot0004* Maratona Linux\tHD(1,MBR,0x1a2b3c4d,0x800,0xc8000)/\\EFI\\BOOT\\BOOTX64.EFI\n"
+    )
+    r = maq.roda(RESET.format(tmp=maq.tmp, prep=f'NB_CFG_DEV="{_pendrive_usb(maq)}"'),
+                 NB_RESET_DEVS=f"{maq.dev}/sda2")
+    assert "=== REMOVE? ===" in r.stdout and "=== REMOVED ===" in r.stdout, r.stdout + r.stderr
+    assert "boot loader EFI/nutellaboot" not in r.stdout
+    assert "the boot loader on the disk" not in r.stdout and "the next boot starts the system" not in r.stdout
+    assert "were all deleted from the local disk" in r.stdout
+    assert "-B" not in maq.acoes_texto()
+    assert (p1 / "EFI" / "BOOT").is_dir()
+
+
+def test_o_reset_sem_nada_instalado_nao_pergunta(maq, tmp_path):
+    _maquina_com_windows(maq, tmp_path)
+    r = _reset(maq, f'NB_CFG_DEV="{_pendrive_usb(maq)}"')
+    assert "=== NOTHING ===" in r.stdout and "REMOVE?" not in r.stdout, r.stdout
+    assert "FINDBLOCK" not in maq.acoes_texto()
+
+
+def test_a_pergunta_do_reset_cabe_na_tela(maq):
+    (maq.tmp / "reset").write_text("".join(f"/dev/nvme0n1p{i} ntfs\n" for i in range(1, 9)))
+    (maq.tmp / "reset-esp").write_text("nvme0n1p1\nsda1\nsdb1\n")
+    r = maq.roda("nb_reset_tela 1 reset reset-esp", NB_UI_PLAIN="0")
+    linhas = _sem_cor(r.stdout)
+    assert len(linhas) <= MAX_LINHAS, f"a pergunta usa {len(linhas)} linhas"
+    assert max(len(l) for l in linhas) <= 80, max(linhas, key=len)
+    assert "Only the whole word YES removes" in r.stdout
+    assert "... and more" in r.stdout and "on: nvme0n1p1, sda1, sdb1" in r.stdout
+
+
+def test_a_desistencia_do_reset_cabe_na_tela(maq):
+    r = maq.roda("NB_INST_MOTIVO=prazo; nb_reset_cancelado", NB_UI_PLAIN="0")
+    linhas = _sem_cor(r.stdout.split("\x1b[2J")[-1])
+    assert len(linhas) <= MAX_LINHAS and max(len(l) for l in linhas) <= 80
+    assert "no answer in time" in r.stdout and "REBOOT" in maq.acoes_texto()
 
 
 # --- disco inteiro: as entradas do firmware que morrem com o disco ---
@@ -1547,7 +1905,6 @@ def test_disco_inteiro_leva_o_wifi_da_sede(maq, tmp_path):
     instalaria um disco sem rede, parado na tela NO NETWORK."""
     (maq.run / "wifi.conf").write_text("Rede da sede\tsenha\t\n")
     fat = maq.conteudo / "loop7"
-    fat.mkdir()
     (fat / "wifi.conf").write_text("# só comentários\n")
     r, disco = _instala_disco(maq, tmp_path)
     assert "=== DONE ===" in r.stdout, r.stdout + r.stderr
@@ -1560,8 +1917,10 @@ def test_disco_inteiro_leva_o_wifi_da_sede(maq, tmp_path):
 
 
 def test_sem_conseguir_por_o_wifi_nao_apaga_o_disco(maq, tmp_path):
-    """Melhor parar antes de apagar do que instalar um disco sem rede."""
+    """Melhor parar antes de apagar do que instalar um disco sem rede (ou com o
+    menu do pendrive, que tem o Remover)."""
     (maq.run / "wifi.conf").write_text("Rede da sede\tsenha\t\n")
+    (maq.conteudo / "loop7").rmdir()
     r, disco = _instala_disco(maq, tmp_path)
     assert "could not put this site's wifi.conf" in r.stdout, r.stdout
     assert "Nothing was changed on the disk" in r.stdout

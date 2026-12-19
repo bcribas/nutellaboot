@@ -566,6 +566,48 @@ def configureitor_sempre():
     confere(b and b.get("name") == "Time da Sala 3", f"o vínculo pelo nome digitado: {b}")
 
 
+@roteiro("configureitor-menu-boot", ("configureitor",))
+def configureitor_menu_boot():
+    """Os dois campos do menu de boot do computador instalado: uma linha que
+    abre, com o resumo do que vale, e o Salvar gravando os dois."""
+    L = c.figs.LAB
+    lab = api(c.cred["token_lab"])
+    janela(1280, 860)
+    navegar(f"{c.srv.url}/configureitor/?id={L}&tk={c.cred['token_lab']}", "#form .fgroup")
+    resumo = "return document.querySelector('#form .fgroup .fgsum').textContent;"
+    fechado = c.ff.js("const d = document.querySelector('#form .fgroup details');"
+                      "d.scrollIntoView({block: 'center'}); return !d.open;")
+    confere(fechado, "a linha do menu de boot começa fechada")
+    confere(txt("#form .fgroup summary .flabel") == "Menu de boot do computador instalado no disco",
+            f"o título do grupo: {txt('#form .fgroup summary .flabel')!r}")
+    confere(c.ff.js(resumo) == "Maratona Linux · 10 segundos", f"o resumo do padrão: {c.ff.js(resumo)!r}")
+    soltos = c.ff.js("return [...document.querySelectorAll('#form > .field:not(.fgroup) .flabel')]"
+                     ".filter((x) => x.textContent.includes('menu de boot')).length;")
+    confere(soltos == 0, f"os campos do grupo não aparecem soltos na lista: {soltos}")
+    clicar("#form .fgroup summary")
+    selects = c.ff.js("const s = [...document.querySelectorAll('#form .fgroup details select')];"
+                      "s.forEach((x, i) => { x.id = 'campo_menu' + i; });"
+                      "return s.map((x) => x.offsetParent !== null);")
+    confere(selects == [True, True], f"aberta, os dois campos aparecem: {selects}")
+    opcao("#campo_menu0 option[value=ultimo]")
+    opcao("#campo_menu1 option[value=espera]")
+    confere(c.ff.js(resumo) == "O último sistema escolhido no menu · Esperar a escolha (sem contagem)",
+            f"o resumo acompanha a escolha: {c.ff.js(resumo)!r}")
+    clicar("#save")
+    espera("return !document.querySelector('#save').disabled;", 8)
+    time.sleep(0.6)
+    v = lab.get(f"/api/v1/site-images/{L}/config").json()["values"]
+    confere((v.get("BOOT_MENU_DEFAULT"), v.get("BOOT_MENU_TIMEOUT")) == ("ultimo", "espera"),
+            f"Salvar grava os dois: {v.get('BOOT_MENU_DEFAULT')!r}, {v.get('BOOT_MENU_TIMEOUT')!r}")
+    confere(c.ff.js("return document.querySelector('#form .fgroup details').open;"),
+            "depois do Salvar a linha continua aberta")
+    navegar(f"{c.srv.url}/configureitor/?id={L}&tk={c.cred['token_lab']}", "#form .fgroup")
+    confere(c.ff.js(resumo) == "O último sistema escolhido no menu · Esperar a escolha (sem contagem)",
+            f"recarregada, o resumo mostra o que foi salvo: {c.ff.js(resumo)!r}")
+    lab.put(f"/api/v1/site-images/{L}/config",
+            json={"values": {"BOOT_MENU_DEFAULT": "maratona", "BOOT_MENU_TIMEOUT": "10"}})
+
+
 @roteiro("pagina-m", ("m",))
 def pagina_m():
     """A página que a câmera comum do celular abre pelo QR da tela."""
