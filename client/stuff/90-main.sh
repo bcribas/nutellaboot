@@ -22,6 +22,8 @@ runpostmountconfigs() {
     nb3_post_firefox
     nb3_post_wallpaper
     nb3_post_clionkey
+    nb3_post_chaveiro
+    nb3_post_vscode
     nb3_post_nm_wifi
     nb3_post_console
     nb3_post_raiz

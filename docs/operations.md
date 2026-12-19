@@ -2161,6 +2161,11 @@ com uma home limpa:
   root: `echo cleannow > /dev/shm/icpc-clean-homed.fifo`), os atalhos
   continuam sem o emblema;
 - o icpc não entra pelo Ctrl+Alt+F3, e root entra;
+- o VS Code abre sem a janela de login do Copilot ("Welcome to VS Code / Sign
+  in"), sem o painel do chat e sem a barra lateral vazia à direita;
+- guardar uma senha não pede para criar chaveiro: com o
+  `~/.vscode/argv.json` vazio, o VS Code abre sem o "Choose password for new
+  keyring";
 - `journalctl -b | grep -i "pam_access\|Failed to start"` não mostra nada
   que a versão anterior não mostrava. Há uma linha que é antiga: o
   `maratona-usuario-icpc.service` "falha" em todo boot sem `.clean-home`.

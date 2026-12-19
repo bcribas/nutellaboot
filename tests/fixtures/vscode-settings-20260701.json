@@ -1,0 +1,10 @@
+{
+	"C_Cpp.intelliSenseCacheSize": 256,
+	"vim.disableExtension": true,
+	"telemetry.telemetryLevel": "off",
+	"workbench.enableExperiments": false,
+	"update.mode": "none",
+	"extensions.autoCheckUpdates": false,
+	"extensions.autoUpdate": false,
+	"workbench.colorTheme": "Default Dark Modern",
+}

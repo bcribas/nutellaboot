@@ -694,6 +694,14 @@ O ambiente de teste tem um nginx externo que faz proxy de
   `client/stuff/`, camada, initrd ou base: faça as duas conferências de
   "Conferir depois de atualizar" (`docs/operations.md`), a da VM antes do
   deploy e a do `tools/nb3-journal-novidades` depois.
+- **O boot nunca escreve na home do icpc** (só a marca `.clean-home`, do
+  `10-home.sh`). O que a home precisa vai para o
+  `${rootmnt}/etc/skel`, e a limpeza (`zera-home-icpc`, com `.clean-home`) leva
+  o skel para ela com `cp --archive` e passa tudo para o icpc. A home que ficou
+  de antes ganha o que mudou na próxima limpeza. O busybox do initrd não tem
+  `chown`: em 19/12/2026, na VM, o chaveiro criado na home que ficou saiu de
+  root, e o icpc recebia "Permission denied" em `~/.local/share/keyrings`. E a
+  home é do icpc, que pode deixar symlinks lá para o initrd seguir.
 
 ## Pull requests
 

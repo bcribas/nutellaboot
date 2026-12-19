@@ -760,7 +760,17 @@ Os ajustes de `60-postmount.d/` são:
 | `65-firefox.sh` | políticas do Firefox e navegador padrão |
 | `70-wallpaper.sh` | papel de parede da sede |
 | `75-clionkey.sh` | licença do CLion |
+| `76-chaveiro.sh` | chaveiro `login` sem senha do icpc no `/etc/skel` (a limpeza da home o leva para ela) |
+| `78-vscode.sh` | VS Code sem a janela de login do Copilot, sem o chat e sem a barra lateral dele (`settings.json` dos editores) |
 | `80-nm-wifi.sh` | perfis de wifi do NetworkManager |
+| `85-console.sh` | console de texto sem login do icpc, teclas de energia |
+| `88-raiz.sh` | o que enchia a raiz em RAM (rsyslog, apport) |
+
+Fora a marca `.clean-home` do `10-home.sh`, nenhum ajuste escreve na home do
+icpc. O que ela precisa vai para o
+`/etc/skel` (ou para os `editores-config` do `maratona-usuario-icpc`), e a
+limpeza da home, pelo `zera-home-icpc` da base, copia isso para ela. O busybox
+do initrd não tem `chown`, e a home pode ter symlinks deixados pelo icpc.
 
 ### As mensagens da tela
 
